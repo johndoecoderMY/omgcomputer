@@ -13,12 +13,12 @@
             </div>
             <div class="col-lg-6 {{ ! empty($compact ?? false) ? 'd-none d-md-block' : '' }}">
                 <img
-                    class="img-fluid w-100 rounded-4 shadow-lg"
+                    class="img-fluid {{ ! empty($compact ?? false) ? 'd-block mx-auto' : 'w-100' }} rounded-4 shadow-lg"
                     src="{{ asset($imagePath) }}"
                     alt="{{ __($imageAlt) }}"
                     width="{{ $image_width ?? 960 }}"
                     height="{{ $image_height ?? 680 }}"
-                    @if (! empty($compact ?? false)) style="height: 220px; object-fit: {{ $imageFit }};" @endif
+                    @if (! empty($compact ?? false)) style="width: auto; height: 220px; object-fit: {{ $imageFit }};" @endif
                     fetchpriority="high"
                 >
             </div>

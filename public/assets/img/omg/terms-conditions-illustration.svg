@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 600" role="img" aria-labelledby="terms-title terms-desc">
+  <title id="terms-title">Terms agreement and balanced scales</title>
+  <desc id="terms-desc">A written agreement beside balanced scales representing fair terms.</desc>
+  <rect width="960" height="600" rx="36" fill="#f3f6fb"/>
+  <circle cx="124" cy="125" r="72" fill="#ffb51b" opacity=".22"/>
+  <circle cx="840" cy="476" r="86" fill="#f34303" opacity=".09"/>
+  <ellipse cx="474" cy="518" rx="328" ry="34" fill="#cbd5e1" opacity=".58"/>
+  <rect x="138" y="82" width="374" height="422" rx="24" fill="#26334a"/>
+  <rect x="154" y="98" width="342" height="390" rx="13" fill="#fff"/>
+  <path d="M167 98h316a13 13 0 0 1 13 13v59H154v-59a13 13 0 0 1 13-13z" fill="#e9eef5"/>
+  <circle cx="180" cy="124" r="6" fill="#f34303"/>
+  <circle cx="200" cy="124" r="6" fill="#ffb51b"/>
+  <circle cx="220" cy="124" r="6" fill="#79b99b"/>
+  <rect x="260" y="118" width="142" height="12" rx="6" fill="#c5cfdd"/>
+  <rect x="190" y="196" width="222" height="16" rx="8" fill="#26334a"/>
+  <rect x="190" y="231" width="270" height="10" rx="5" fill="#c5cfdd"/>
+  <rect x="190" y="251" width="242" height="10" rx="5" fill="#d9e0e9"/>
+  <rect x="190" y="291" width="22" height="22" rx="6" fill="#fff3ed" stroke="#f34303" stroke-width="3"/>
+  <path d="m195 302 5 5 9-11" fill="none" stroke="#f34303" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/>
+  <rect x="226" y="297" width="216" height="10" rx="5" fill="#aebdce"/>
+  <rect x="190" y="330" width="22" height="22" rx="6" fill="#fff3ed" stroke="#f34303" stroke-width="3"/>
+  <path d="m195 341 5 5 9-11" fill="none" stroke="#f34303" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/>
+  <rect x="226" y="336" width="190" height="10" rx="5" fill="#aebdce"/>
+  <rect x="190" y="369" width="22" height="22" rx="6" fill="#fff3ed" stroke="#f34303" stroke-width="3"/>
+  <path d="m195 380 5 5 9-11" fill="none" stroke="#f34303" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/>
+  <rect x="226" y="375" width="226" height="10" rx="5" fill="#aebdce"/>
+  <path d="M190 424h118" stroke="#d9e0e9" stroke-linecap="round" stroke-width="4"/>
+  <path d="M190 451h162" stroke="#26334a" stroke-linecap="round" stroke-width="6"/>
+  <path d="M645 202h220" stroke="#26334a" stroke-linecap="round" stroke-width="18"/>
+  <circle cx="755" cy="202" r="22" fill="#f34303"/>
+  <path d="M755 224v215" stroke="#52647c" stroke-linecap="round" stroke-width="20"/>
+  <path d="M687 203v100m-50-100v100m168-100v100m-50-100v100" stroke="#91a2b8" stroke-linecap="round" stroke-width="6"/>
+  <path d="M612 303h150q-13 57-75 57t-75-57z" fill="#5c8ed6"/>
+  <path d="M762 303h150q-13 57-75 57t-75-57z" fill="#ffb51b"/>
+  <path d="M612 303h150m-150 0q13 57 75 57t75-57" fill="none" stroke="#26334a" stroke-linecap="round" stroke-linejoin="round" stroke-width="6"/>
+  <path d="M762 303h150m-150 0q13 57 75 57t75-57" fill="none" stroke="#26334a" stroke-linecap="round" stroke-linejoin="round" stroke-width="6"/>
+  <path d="M701 439h108l38 52H663z" fill="#52647c"/>
+  <rect x="642" y="490" width="226" height="16" rx="8" fill="#26334a"/>
+  <circle cx="840" cy="112" r="22" fill="#ffb51b" opacity=".78"/>
+</svg>

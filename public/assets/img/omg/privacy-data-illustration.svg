@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 600" role="img" aria-labelledby="privacy-title privacy-desc">
+  <title id="privacy-title">Personal information protected by a digital lock</title>
+  <desc id="privacy-desc">A secure account screen with personal details and a digital lock.</desc>
+  <rect width="960" height="600" rx="36" fill="#f3f6fb"/>
+  <circle cx="124" cy="128" r="72" fill="#ffb51b" opacity=".24"/>
+  <circle cx="841" cy="486" r="86" fill="#f34303" opacity=".1"/>
+  <ellipse cx="474" cy="501" rx="320" ry="36" fill="#cbd5e1" opacity=".6"/>
+  <rect x="138" y="91" width="520" height="350" rx="24" fill="#26334a"/>
+  <rect x="154" y="107" width="488" height="318" rx="13" fill="#fff"/>
+  <path d="M167 107h462a13 13 0 0 1 13 13v34H154v-34a13 13 0 0 1 13-13z" fill="#e9eef5"/>
+  <circle cx="180" cy="130" r="6" fill="#f34303"/>
+  <circle cx="200" cy="130" r="6" fill="#ffb51b"/>
+  <circle cx="220" cy="130" r="6" fill="#79b99b"/>
+  <rect x="262" y="124" width="224" height="12" rx="6" fill="#c5cfdd"/>
+  <rect x="178" y="177" width="118" height="221" rx="12" fill="#edf2f8"/>
+  <circle cx="237" cy="224" r="26" fill="#91b5e7"/>
+  <path d="M195 293a42 42 0 0 1 84 0" fill="#91b5e7"/>
+  <rect x="195" y="322" width="84" height="9" rx="4.5" fill="#6c7f98"/>
+  <rect x="208" y="342" width="58" height="8" rx="4" fill="#b6c3d3"/>
+  <rect x="324" y="181" width="166" height="16" rx="8" fill="#26334a"/>
+  <rect x="324" y="210" width="238" height="10" rx="5" fill="#c5cfdd"/>
+  <rect x="324" y="247" width="98" height="10" rx="5" fill="#aebdce"/>
+  <rect x="324" y="267" width="224" height="34" rx="9" fill="#f3f6fb"/>
+  <rect x="324" y="322" width="98" height="10" rx="5" fill="#aebdce"/>
+  <rect x="324" y="342" width="224" height="34" rx="9" fill="#f3f6fb"/>
+  <path d="M325 441h146l33 43H292z" fill="#52647c"/>
+  <rect x="270" y="482" width="256" height="15" rx="7.5" fill="#26334a"/>
+  <rect x="630" y="226" width="218" height="218" rx="30" fill="#fff" stroke="#dce5f0" stroke-width="4"/>
+  <circle cx="739" cy="335" r="79" fill="#fff3ed"/>
+  <path d="M708 324v-23a31 31 0 0 1 62 0v23" fill="none" stroke="#26334a" stroke-linecap="round" stroke-width="15"/>
+  <rect x="685" y="315" width="108" height="88" rx="17" fill="#f34303"/>
+  <circle cx="739" cy="350" r="8" fill="#fff"/>
+  <path d="M739 357v19" stroke="#fff" stroke-linecap="round" stroke-width="8"/>
+  <circle cx="842" cy="143" r="22" fill="#ffb51b" opacity=".78"/>
+  <path d="M78 433q-4-55 38-66 16 48-38 66zm24 19q28-41 64-17-23 42-64 17z" fill="#79b99b"/>
+  <path d="M101 469q7-53 36-82" fill="none" stroke="#5d9176" stroke-linecap="round" stroke-width="6"/>
+</svg>

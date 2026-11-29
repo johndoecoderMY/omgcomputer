@@ -22,17 +22,8 @@
                 <li class="nav-item"><a class="nav-link px-lg-2 text-center text-lg-start" href="{{ url('/') }}#faq">{{ __('Q&A') }}</a></li>
                 <li class="nav-item"><a class="nav-link px-lg-2 text-center text-lg-start" href="{{ url('/') }}#contact">{{ __('Contact Us') }}</a></li>
                 <li class="nav-item my-2 my-lg-0 ms-lg-4"><a class="btn btn-primary btn-sm rounded-pill px-3 py-1" href="{{ route('bookings.create') }}">{{ __('Book a service') }}</a></li>
-                <li class="nav-item dropdown my-2 my-lg-0 ms-lg-2 d-none d-lg-flex">
-                    <button class="nav-link dropdown-toggle border-0 bg-transparent" id="guest-settings-menu" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="{{ __('Settings') }}">
-                        <span class="bi bi-gear" aria-hidden="true"></span>
-                        <span class="d-lg-none ms-1">{{ __('Settings') }}</span>
-                    </button>
-                    <div class="dropdown-menu dropdown-menu-end py-0" aria-labelledby="guest-settings-menu">
-                        @include('layouts.guest.settings-content')
-                    </div>
-                </li>
-                <li class="nav-item my-2 d-flex d-lg-none">
-                    <button class="nav-link border-0 bg-transparent" type="button" data-bs-toggle="modal" data-bs-target="#guestSettingsModal">
+                <li class="nav-item my-2 my-lg-0 ms-lg-2">
+                    <button class="nav-link border-0 bg-transparent" type="button" data-bs-toggle="modal" data-bs-target="#guestSettingsModal" aria-label="{{ __('Settings') }}">
                         <span class="bi bi-gear" aria-hidden="true"></span>
                         <span class="ms-1">{{ __('Settings') }}</span>
                     </button>

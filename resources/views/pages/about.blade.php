@@ -1,7 +1,7 @@
 @extends('layouts.guest')
 
-@section('title', 'About OMG Computer')
-@section('meta_description', 'Meet OMG Computer: practical computer repair, upgrades, custom PCs, and website services for home and business users, with clear advice and friendly support.')
+@section('title', 'About OMG Computer in Kampar, Perak')
+@section('meta_description', 'Meet OMG Computer, based in Kampar, Perak. We provide practical computer repair, upgrades, custom PCs, and website services with clear advice and friendly support.')
 @section('og_image', asset('assets/img/omg/repair-board-work-900.webp'))
 @section('og_image_alt', 'A close-up of computer repair work at OMG Computer.')
 
@@ -296,7 +296,7 @@
                     <div class="col-lg-4">
                         <div class="d-flex flex-wrap gap-2 justify-content-lg-end">
                             <a class="btn btn-primary rounded-pill px-4" href="{{ route('bookings.create') }}">{{ __('Book a service') }}</a>
-                            <a class="btn btn-outline-light rounded-pill px-4" href="{{ $aboutWhatsappUrl }}" target="_blank" rel="noopener noreferrer"><span class="bi bi-whatsapp me-2" aria-hidden="true"></span>{{ __('WhatsApp us') }}</a>
+                            <a class="btn btn-success rounded-pill px-4" href="{{ $aboutWhatsappUrl }}" target="_blank" rel="noopener noreferrer"><span class="bi bi-whatsapp me-2" aria-hidden="true"></span>{{ __('WhatsApp us') }}</a>
                         </div>
                     </div>
                 </div>

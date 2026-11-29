@@ -1,7 +1,7 @@
 @extends('layouts.guest')
 
-@section('title', 'Computer Repair, Website Design & Development | OMG Computer')
-@section('meta_description', 'Computer repair, upgrades, custom PCs, and website design in Malaysia. Get practical technology support and book a service with OMG Computer.')
+@section('title', 'Computer Repair & Website Services in Kampar, Perak | OMG Computer')
+@section('meta_description', 'Based in Kampar, Perak, OMG Computer provides computer repair, upgrades, custom PCs, and website design with clear advice and friendly local support.')
 @section('meta_robots', 'index,follow')
 
 @section('content')

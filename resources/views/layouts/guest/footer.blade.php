@@ -10,6 +10,7 @@
                 </a>
                 <h2 class="h6 text-uppercase text-white opacity-85 mb-3">{{ __('Our mission') }}</h2>
                 <p class="text-600 mb-0">{{ __('We help people and businesses with PC repairs, upgrades, ready-built computers, and custom websites—using practical solutions, clear advice, and friendly local support.') }}</p>
+                <p class="text-600 small mt-3 mb-0"><span class="bi bi-geo-alt me-1" aria-hidden="true"></span>{{ __('Based in Kampar, Perak') }}</p>
                 @if ($companyProfile->legal_name || $companyProfile->ssm_registration_number)
                     <div class="text-600 small mt-3">
                         @if ($companyProfile->legal_name)<div>{{ $companyProfile->legal_name }}</div>@endif
