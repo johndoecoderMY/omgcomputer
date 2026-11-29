@@ -969,6 +969,8 @@ class BookingTest extends TestCase
             ->assertSee('id="booking-confirmation-details"', false)
             ->assertSee('id="booking-confirmation-map"', false)
             ->assertSee('id="booking-confirmation-location-section"', false)
+            ->assertSee('data-booking-confirmation-location-mode="pickup"', false)
+            ->assertSee('data-booking-confirmation-location-mode="dropoff"', false)
             ->assertSee('Map preview')
             ->assertSee('Confirm your booking')
             ->assertSee('Edit details')
@@ -978,6 +980,7 @@ class BookingTest extends TestCase
             ->assertSee('confirmBookingButton.disabled = true;', false)
             ->assertSee('if (bookingSubmissionInProgress)', false)
             ->assertSee('bookingConfirmationModal.show()', false)
+            ->assertSee('bookingConfirmationModalBody.scrollTop = 0;', false)
             ->assertSee('confirmationMap.fitBounds', false)
             ->assertSee('bookingForm.requestSubmit()', false);
     }

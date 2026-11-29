@@ -29,6 +29,57 @@
         .booking-location-card .card-body { padding: 10px; }
         .booking-location-card.is-active { border-color: var(--bs-primary); box-shadow: 0 0 0 .15rem rgba(var(--bs-primary-rgb), .12); }
         .booking-location-preview { overflow-wrap: anywhere; min-height: 1.5rem; }
+        .booking-confirmation-schedule-card {
+            border: 1px solid rgba(var(--bs-primary-rgb), .18);
+            background: linear-gradient(135deg, rgba(var(--bs-primary-rgb), .08), var(--bs-body-bg) 78%);
+        }
+        .booking-confirmation-schedule-card.is-time {
+            border-color: rgba(var(--bs-success-rgb), .2);
+            background: linear-gradient(135deg, rgba(var(--bs-success-rgb), .08), var(--bs-body-bg) 78%);
+        }
+        .booking-confirmation-schedule-icon {
+            display: grid;
+            width: 2.75rem;
+            height: 2.75rem;
+            flex: 0 0 auto;
+            place-items: center;
+            border-radius: .8rem;
+            color: var(--bs-primary);
+            background: rgba(var(--bs-primary-rgb), .12);
+            font-size: 1.2rem;
+        }
+        .booking-confirmation-schedule-card.is-time .booking-confirmation-schedule-icon {
+            color: var(--bs-success);
+            background: rgba(var(--bs-success-rgb), .12);
+        }
+        .booking-confirmation-details-panel {
+            border: 1px solid rgba(var(--bs-primary-rgb), .14);
+            background: rgba(var(--bs-primary-rgb), .035);
+        }
+        .booking-confirmation-detail {
+            height: 100%;
+            padding: .8rem 1rem;
+            border: 1px solid var(--bs-border-color);
+            border-radius: .75rem;
+            background: var(--bs-body-bg);
+        }
+        .booking-confirmation-location-card {
+            border: 1px solid var(--bs-border-color);
+            border-radius: .85rem;
+        }
+        .booking-confirmation-location-icon {
+            display: grid;
+            width: 2rem;
+            height: 2rem;
+            flex: 0 0 auto;
+            place-items: center;
+            border-radius: 50%;
+            background: rgba(var(--bs-primary-rgb), .1);
+        }
+        .booking-confirmation-location-icon.is-dropoff {
+            color: var(--bs-success);
+            background: rgba(var(--bs-success-rgb), .12);
+        }
         #booking-confirmation-map { height: 260px; border-radius: .75rem; background: var(--bs-tertiary-bg); z-index: 0; }
         .booking-confirmation-map-legend { width: .75rem; height: .75rem; border-radius: 50%; }
         #booking-location-map { min-height: 320px; height: min(62vh, 620px); border-radius: .5rem; z-index: 0; }
@@ -287,56 +338,81 @@
                                                 <p class="text-body-secondary mb-3">{{ __('Review the details below before confirming.') }}</p>
                                                 <div class="row g-2 mb-3">
                                                     <div class="col-sm-6">
-                                                        <div class="card bg-body-tertiary border-0 h-100">
-                                                            <div class="card-body p-3">
-                                                                <div class="small text-body-secondary">{{ __('Appointment date') }}</div>
-                                                                <div class="fw-semibold" id="booking-confirmation-date"></div>
+                                                        <div class="card booking-confirmation-schedule-card h-100">
+                                                            <div class="card-body d-flex align-items-center gap-3 p-3">
+                                                                <span class="booking-confirmation-schedule-icon bi bi-calendar-event" aria-hidden="true"></span>
+                                                                <div class="min-w-0">
+                                                                    <div class="small text-body-secondary">{{ __('Appointment date') }}</div>
+                                                                    <div class="h5 mb-0 fw-semibold text-break" id="booking-confirmation-date"></div>
+                                                                </div>
                                                             </div>
                                                         </div>
                                                     </div>
                                                     <div class="col-sm-6">
-                                                        <div class="card bg-body-tertiary border-0 h-100">
-                                                            <div class="card-body p-3">
-                                                                <div class="small text-body-secondary">{{ __('Appointment time') }} (MYT)</div>
-                                                                <div class="fw-semibold" id="booking-confirmation-time"></div>
+                                                        <div class="card booking-confirmation-schedule-card is-time h-100">
+                                                            <div class="card-body d-flex align-items-center gap-3 p-3">
+                                                                <span class="booking-confirmation-schedule-icon bi bi-clock" aria-hidden="true"></span>
+                                                                <div class="min-w-0">
+                                                                    <div class="small text-body-secondary">{{ __('Appointment time') }} (MYT)</div>
+                                                                    <div class="h5 mb-0 fw-semibold" id="booking-confirmation-time"></div>
+                                                                </div>
                                                             </div>
                                                         </div>
                                                     </div>
                                                 </div>
-                                                <section class="card mb-3" aria-labelledby="booking-confirmation-details-title">
-                                                    <div class="card-header bg-body-tertiary fw-semibold" id="booking-confirmation-details-title">{{ __('Booking details') }}</div>
-                                                    <div class="card-body">
-                                                        <dl class="row mb-0" id="booking-confirmation-details"></dl>
-                                                    </div>
+                                                <section class="booking-confirmation-details-panel rounded-3 p-3 p-md-4 mb-3" aria-labelledby="booking-confirmation-details-title">
+                                                    <h3 class="h6 d-flex align-items-center gap-2 mb-3" id="booking-confirmation-details-title">
+                                                        <span class="bi bi-clipboard-check text-primary" aria-hidden="true"></span>
+                                                        {{ __('Booking details') }}
+                                                    </h3>
+                                                    <dl class="row g-2 mb-0" id="booking-confirmation-details"></dl>
                                                 </section>
                                                 <section id="booking-confirmation-location-section" hidden aria-labelledby="booking-confirmation-location-title">
-                                                    <h3 class="h6 mb-2" id="booking-confirmation-location-title">{{ __('Pickup and drop-off') }}</h3>
+                                                    <h3 class="h6 d-flex align-items-center gap-2 mb-3" id="booking-confirmation-location-title">
+                                                        <span class="bi bi-geo-alt text-primary" aria-hidden="true"></span>
+                                                        <span id="booking-confirmation-location-title-label">{{ __('Pickup and drop-off') }}</span>
+                                                    </h3>
                                                     <div class="alert alert-info" id="booking-confirmation-shop-dropoff" hidden>
                                                         {{ __('I will drop off and collect the device at the shop.') }}
                                                     </div>
                                                     <div id="booking-confirmation-address-details">
                                                     <div class="row g-2 mb-3">
                                                         <div class="col-md-6">
-                                                            <div class="card bg-body-tertiary border-0 h-100">
+                                                            <div class="card booking-confirmation-location-card h-100">
                                                                 <div class="card-body p-3">
-                                                                    <div class="small text-body-secondary">{{ __('Pickup address') }}</div>
+                                                                    <div class="d-flex align-items-center gap-2 mb-2">
+                                                                        <span class="booking-confirmation-location-icon text-primary bi bi-box-arrow-in-down-right" aria-hidden="true"></span>
+                                                                        <span class="small fw-semibold text-body-secondary">{{ __('Pickup address') }}</span>
+                                                                    </div>
                                                                     <div class="fw-semibold text-break" id="booking-confirmation-pickup-address"></div>
-                                                                    <div class="small text-body-secondary mt-1" id="booking-confirmation-pickup-pin"></div>
+                                                                    <div class="small text-body-secondary d-flex align-items-center gap-1 mt-2">
+                                                                        <span class="bi bi-geo-alt" aria-hidden="true"></span>
+                                                                        <span id="booking-confirmation-pickup-pin"></span>
+                                                                    </div>
                                                                 </div>
                                                             </div>
                                                         </div>
                                                         <div class="col-md-6">
-                                                            <div class="card bg-body-tertiary border-0 h-100">
+                                                            <div class="card booking-confirmation-location-card h-100">
                                                                 <div class="card-body p-3">
-                                                                    <div class="small text-body-secondary">{{ __('Drop-off address') }}</div>
+                                                                    <div class="d-flex align-items-center gap-2 mb-2">
+                                                                        <span class="booking-confirmation-location-icon is-dropoff bi bi-box-arrow-up-right" aria-hidden="true"></span>
+                                                                        <span class="small fw-semibold text-body-secondary">{{ __('Drop-off address') }}</span>
+                                                                    </div>
                                                                     <div class="fw-semibold text-break" id="booking-confirmation-dropoff-address"></div>
-                                                                    <div class="small text-body-secondary mt-1" id="booking-confirmation-dropoff-pin"></div>
+                                                                    <div class="small text-body-secondary d-flex align-items-center gap-1 mt-2">
+                                                                        <span class="bi bi-geo-alt" aria-hidden="true"></span>
+                                                                        <span id="booking-confirmation-dropoff-pin"></span>
+                                                                    </div>
                                                                 </div>
                                                             </div>
                                                         </div>
                                                     </div>
                                                     <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
-                                                        <h4 class="h6 mb-0">{{ __('Map preview') }}</h4>
+                                                        <h4 class="h6 d-flex align-items-center gap-2 mb-0">
+                                                            <span class="bi bi-map text-primary" aria-hidden="true"></span>
+                                                            {{ __('Map preview') }}
+                                                        </h4>
                                                         <div class="d-flex flex-wrap gap-3 small text-body-secondary">
                                                             <span class="d-inline-flex align-items-center gap-1">
                                                                 <span class="booking-confirmation-map-legend bg-primary" aria-hidden="true"></span>{{ __('Pickup') }}
@@ -351,9 +427,18 @@
                                                             aria-label="{{ __('Map preview of pickup and drop-off locations') }}"></div>
                                                     </div>
                                                     <div class="alert alert-light border mb-0" id="booking-confirmation-map-empty">
-                                                        <p class="mb-2">{{ __('No location pins have been set yet. Add a pin to preview the location on the map.') }}</p>
-                                                        <button class="btn btn-sm btn-outline-primary" type="button" id="booking-confirmation-set-pickup-pin">
+                                                        <p class="mb-0">{{ __('No location pins have been set yet. Add a pin to preview the location on the map.') }}</p>
+                                                    </div>
+                                                    <div class="d-flex flex-wrap gap-2 mt-2" id="booking-confirmation-pin-actions">
+                                                        <button class="btn btn-sm btn-outline-primary" type="button"
+                                                            id="booking-confirmation-set-pickup-pin"
+                                                            data-booking-confirmation-location-mode="pickup">
                                                             <span class="bi bi-geo-alt me-1" aria-hidden="true"></span>{{ __('Set pickup pin') }}
+                                                        </button>
+                                                        <button class="btn btn-sm btn-outline-primary" type="button"
+                                                            id="booking-confirmation-set-dropoff-pin"
+                                                            data-booking-confirmation-location-mode="dropoff">
+                                                            <span class="bi bi-geo-alt me-1" aria-hidden="true"></span>{{ __('Set drop-off pin') }}
                                                         </button>
                                                     </div>
                                                     <p class="small text-body-secondary mt-2 mb-0" id="booking-confirmation-map-status" role="status" aria-live="polite"></p>
@@ -586,7 +671,7 @@
                     const bookingConfirmationDate = document.getElementById("booking-confirmation-date");
                     const bookingConfirmationTime = document.getElementById("booking-confirmation-time");
                     const bookingConfirmationLocationSection = document.getElementById("booking-confirmation-location-section");
-                    const bookingConfirmationLocationTitle = document.getElementById("booking-confirmation-location-title");
+                    const bookingConfirmationLocationTitleLabel = document.getElementById("booking-confirmation-location-title-label");
                     const bookingConfirmationShopDropoff = document.getElementById("booking-confirmation-shop-dropoff");
                     const bookingConfirmationAddressDetails = document.getElementById("booking-confirmation-address-details");
                     const bookingConfirmationPickupAddress = document.getElementById("booking-confirmation-pickup-address");
@@ -597,7 +682,9 @@
                     const bookingConfirmationMapEmpty = document.getElementById("booking-confirmation-map-empty");
                     const bookingConfirmationMapElement = document.getElementById("booking-confirmation-map");
                     const bookingConfirmationMapStatus = document.getElementById("booking-confirmation-map-status");
-                    const bookingConfirmationSetPickupPin = document.getElementById("booking-confirmation-set-pickup-pin");
+                    const bookingConfirmationModalBody = bookingConfirmationModalElement.querySelector(".modal-body");
+                    const bookingConfirmationSetDropoffPin = document.getElementById("booking-confirmation-set-dropoff-pin");
+                    const bookingConfirmationSetPinButtons = document.querySelectorAll("[data-booking-confirmation-location-mode]");
                     const bookingCalendarModal = bootstrap.Modal.getOrCreateInstance(bookingCalendarModalElement);
                     const timesModal = bootstrap.Modal.getOrCreateInstance(document.getElementById("booking-times-modal"));
                     const locationPickerModal = bootstrap.Modal.getOrCreateInstance(locationPickerModalElement);
@@ -877,14 +964,20 @@
                     locationPickerModalElement.addEventListener("shown.bs.modal", function () {
                         initializeLocationMap();
                     });
+                    bookingConfirmationModalElement.addEventListener("show.bs.modal", function () {
+                        bookingConfirmationModalBody.scrollTop = 0;
+                    });
                     bookingConfirmationModalElement.addEventListener("shown.bs.modal", renderBookingConfirmationMap);
-                    bookingConfirmationSetPickupPin.addEventListener("click", function () {
-                        bookingConfirmationModalElement.addEventListener("hidden.bs.modal", function () {
-                            locationMode = "pickup";
-                            showLocationForMode();
-                            locationPickerModal.show();
-                        }, { once: true });
-                        bookingConfirmationModal.hide();
+                    bookingConfirmationSetPinButtons.forEach(function (button) {
+                        button.addEventListener("click", function () {
+                            const targetMode = button.dataset.bookingConfirmationLocationMode;
+                            bookingConfirmationModalElement.addEventListener("hidden.bs.modal", function () {
+                                locationMode = targetMode;
+                                showLocationForMode();
+                                locationPickerModal.show();
+                            }, { once: true });
+                            bookingConfirmationModal.hide();
+                        });
                     });
                     pickupAddress.addEventListener("input", updateLocationSummaries);
                     dropoffAddress.addEventListener("input", updateLocationSummaries);
@@ -1160,13 +1253,19 @@
                     }
 
                     function addConfirmationDetail(label, value) {
+                        const column = document.createElement("div");
+                        column.className = "col-12 col-sm-6";
+                        const card = document.createElement("div");
+                        card.className = "booking-confirmation-detail";
                         const term = document.createElement("dt");
-                        term.className = "col-sm-4 text-body-secondary";
+                        term.className = "small text-body-secondary mb-1";
                         term.textContent = label;
                         const description = document.createElement("dd");
-                        description.className = "col-sm-8 mb-2 text-break";
+                        description.className = "fw-semibold text-break mb-0";
                         description.textContent = value;
-                        bookingConfirmationDetails.append(term, description);
+                        card.append(term, description);
+                        column.append(card);
+                        bookingConfirmationDetails.append(column);
                     }
 
                     function updateBookingConfirmation() {
@@ -1207,13 +1306,14 @@
                             };
                             const hasLocationPin = Boolean(pickupCoordinates || dropoffCoordinates);
                             bookingConfirmationLocationSection.hidden = false;
-                            bookingConfirmationLocationTitle.textContent = customerDropoffAtShopSelected
+                            bookingConfirmationLocationTitleLabel.textContent = customerDropoffAtShopSelected
                                 ? confirmationLabels.dropoffAndCollection
                                 : @json(__('Pickup and drop-off'), JSON_UNESCAPED_UNICODE);
                             bookingConfirmationShopDropoff.hidden = !customerDropoffAtShopSelected;
                             bookingConfirmationAddressDetails.hidden = customerDropoffAtShopSelected;
                             bookingConfirmationMapWrapper.hidden = customerDropoffAtShopSelected || !hasLocationPin;
                             bookingConfirmationMapEmpty.hidden = customerDropoffAtShopSelected || hasLocationPin;
+                            bookingConfirmationSetDropoffPin.hidden = dropoffSameAsPickup.checked;
                             if (requestNotes.value.trim()) {
                                 addConfirmationDetail(confirmationLabels.requestNotes, requestNotes.value.trim());
                             }
