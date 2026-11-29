@@ -25,6 +25,7 @@
         <meta name="facebook-domain-verification" content="{{ config('services.meta.domain_verification') }}">
     @endif
     <link rel="canonical" href="{{ $canonicalUrl }}">
+    <meta property="og:site_name" content="OMG Computer">
     <meta property="og:type" content="@yield('og_type', 'website')">
     <meta property="og:title" content="@yield('og_title', $pageTitle)">
     <meta property="og:description" content="{{ $metaDescription }}">
@@ -35,6 +36,7 @@
     <meta name="twitter:title" content="@yield('og_title', $pageTitle)">
     <meta name="twitter:description" content="{{ $metaDescription }}">
     <meta name="twitter:image" content="{{ $socialImage }}">
+    @yield('structured_data')
     <script src="{{ asset('assets/js/config.js') }}"></script>
 
     <!-- ===============================================--><!--    Favicons--><!-- ===============================================-->

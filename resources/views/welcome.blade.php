@@ -4,6 +4,18 @@
 @section('meta_description', 'Based in Kampar, Perak, OMG Computer provides computer repair, upgrades, custom PCs, and website design with clear advice and friendly local support.')
 @section('meta_robots', 'index,follow')
 
+@section('structured_data')
+    <script type="application/ld+json">
+        {
+            "@context": "https://schema.org",
+            "@type": "WebSite",
+            "name": "OMG Computer",
+            "alternateName": "omgcomputer.my",
+            "url": @json(url('/'))
+        }
+    </script>
+@endsection
+
 @section('content')
     @php
         $whatsappContactUrl = 'https://wa.me/60104224350?text=' . rawurlencode('Hi OMG Computer, I would like to ask about your services.');
