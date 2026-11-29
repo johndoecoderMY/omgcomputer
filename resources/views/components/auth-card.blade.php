@@ -1,6 +1,18 @@
-@props(['title', 'description' => null])
+@props(['title', 'description' => null, 'compact' => false])
 
-<div class="row min-vh-100 flex-center g-0 ">
+<style>
+    .auth-card-bubbles .bg-auth-circle-shape {
+        filter: hue-rotate(158deg) saturate(.85);
+        opacity: .68;
+    }
+
+    .auth-card-bubbles .bg-auth-circle-shape-2 {
+        filter: hue-rotate(175deg) saturate(.8);
+        opacity: .55;
+    }
+</style>
+
+<div class="row min-vh-100 flex-center g-0 auth-card-bubbles">
     <div class="col-lg-8 col-xxl-5 py-3 position-relative">
         <img class="bg-auth-circle-shape" src="{{ asset('assets/img/icons/spot-illustrations/bg-shape.png') }}"
             alt="" width="250">
@@ -10,8 +22,8 @@
         <div class="card overflow-hidden z-1">
             <div class="card-body p-0">
                 <div class="row g-0 h-100">
-                    <div class="col-md-5 text-center bg-card-gradient">
-                        <div class="position-relative p-4 pt-md-5 pb-md-7" data-bs-theme="light">
+                    <div class="col-md-5 text-center bg-card-gradient {{ $compact ? 'order-2 order-md-1' : '' }}">
+                        <div class="position-relative p-4 {{ $compact ? 'pt-md-4 pb-md-5' : 'pt-md-5 pb-md-7' }}" data-bs-theme="light">
                             <div class="bg-holder bg-auth-card-shape"
                                 style="background-image: url('{{ asset('assets/img/icons/spot-illustrations/half-circle.png') }}');">
                             </div>
@@ -30,7 +42,7 @@
                             </div>
                         </div>
 
-                        <div class="mt-3 mb-4 mt-md-4 mb-md-5 px-4" data-bs-theme="light">
+                        <div class="{{ $compact ? 'd-none d-md-block mt-2 mb-3 mt-md-3 mb-md-3' : 'mt-3 mb-4 mt-md-4 mb-md-5' }} px-4" data-bs-theme="light">
                             @if (Route::is('login'))
                                 <p class="text-white mb-0">
                                     {{ __('New to OMG Computer?') }}<br>
@@ -53,11 +65,11 @@
                         </div>
                     </div>
 
-                    <div class="col-md-7 d-flex flex-center">
-                        <div class="p-4 p-md-5 flex-grow-1">
+                    <div class="col-md-7 d-flex flex-center {{ $compact ? 'order-1 order-md-2' : '' }}">
+                        <div class="p-4 {{ $compact ? 'p-md-4' : 'p-md-5' }} flex-grow-1">
                             <h1 class="h3 mb-2">{{ $title }}</h1>
                             @if ($description)
-                                <p class="text-body-secondary mb-4">{{ $description }}</p>
+                                <p class="text-body-secondary {{ $compact ? 'mb-3' : 'mb-4' }}">{{ $description }}</p>
                             @endif
 
                             @if ($errors->any())

@@ -20,8 +20,11 @@ class RegistrationTest extends TestCase
         $response->assertStatus(200)
             ->assertSee('Create your account')
             ->assertSee('name="email"', false)
-            ->assertDontSee('password_confirmation')
-            ->assertDontSee('falcon');
+            ->assertSee('name="password_confirmation"', false)
+            ->assertSee('aria-controls="password"', false)
+            ->assertSee('aria-controls="password_confirmation"', false)
+            ->assertSee('Already have an account?')
+            ->assertSee('href="'.route('login').'"', false);
     }
 
     public function test_new_users_can_register(): void
@@ -33,6 +36,7 @@ class RegistrationTest extends TestCase
             'name' => 'Test User',
             'email' => 'test@example.com',
             'password' => 'password',
+            'password_confirmation' => 'password',
         ]);
 
         $this->assertAuthenticated();
@@ -57,8 +61,21 @@ class RegistrationTest extends TestCase
             'name' => 'Long Email User',
             'email' => str_repeat('a', 180).'@example.test',
             'password' => 'password',
+            'password_confirmation' => 'password',
         ])->assertSessionHasErrors('email');
 
         $this->assertDatabaseMissing('users', ['name' => 'Long Email User']);
+    }
+
+    public function test_registration_rejects_unconfirmed_passwords(): void
+    {
+        $this->post('/register', [
+            'name' => 'Test User',
+            'email' => 'test@example.com',
+            'password' => 'password',
+            'password_confirmation' => 'different-password',
+        ])->assertSessionHasErrors('password');
+
+        $this->assertDatabaseMissing('users', ['email' => 'test@example.com']);
     }
 }

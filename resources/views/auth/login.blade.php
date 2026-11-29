@@ -28,10 +28,17 @@
                     <label class="form-label" for="password">{{ __('Password') }}</label>
                     <a class="small" href="{{ route('password.request') }}">{{ __('Forgot password?') }}</a>
                 </div>
-                <input class="form-control @error('password') is-invalid @enderror" id="password" name="password"
-                    type="password" required autocomplete="current-password">
+                <div class="input-group">
+                    <input class="form-control @error('password') is-invalid @enderror" id="password" name="password"
+                        type="password" required autocomplete="current-password">
+                    <button class="btn btn-outline-primary" type="button" data-password-toggle
+                        data-show-label="{{ __('Show password') }}" data-hide-label="{{ __('Hide password') }}"
+                        aria-label="{{ __('Show password') }}" aria-controls="password" aria-pressed="false">
+                        <span class="bi bi-eye" data-password-toggle-icon aria-hidden="true"></span>
+                    </button>
+                </div>
                 @error('password')
-                    <div class="invalid-feedback">{{ $message }}</div>
+                    <div class="invalid-feedback d-block">{{ $message }}</div>
                 @enderror
             </div>
 
