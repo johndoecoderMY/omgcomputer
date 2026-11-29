@@ -1,4 +1,4 @@
-<nav class="navbar navbar-expand-lg navbar-dark bg-dark fixed-top py-1">
+<nav class="navbar navbar-expand-lg navbar-dark bg-dark fixed-top guest-navbar  ">
     <div class="container">
         <a class="navbar-brand d-flex align-items-center" href="{{ url('/') }}">
             <picture>
@@ -22,38 +22,20 @@
                 <li class="nav-item"><a class="nav-link px-lg-2 text-center text-lg-start" href="{{ url('/') }}#faq">{{ __('Q&A') }}</a></li>
                 <li class="nav-item"><a class="nav-link px-lg-2 text-center text-lg-start" href="{{ url('/') }}#contact">{{ __('Contact Us') }}</a></li>
                 <li class="nav-item my-2 my-lg-0 ms-lg-4"><a class="btn btn-primary btn-sm rounded-pill px-3 py-1" href="{{ route('bookings.create') }}">{{ __('Book a service') }}</a></li>
-                <li class="nav-item dropdown my-2 my-lg-0 ms-lg-2">
+                <li class="nav-item dropdown my-2 my-lg-0 ms-lg-2 d-none d-lg-flex">
                     <button class="nav-link dropdown-toggle border-0 bg-transparent" id="guest-settings-menu" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="{{ __('Settings') }}">
                         <span class="bi bi-gear" aria-hidden="true"></span>
                         <span class="d-lg-none ms-1">{{ __('Settings') }}</span>
                     </button>
                     <div class="dropdown-menu dropdown-menu-end py-0" aria-labelledby="guest-settings-menu">
-                        <div class="bg-white dark__bg-1000 rounded-2 py-2">
-                            <div class="dropdown-header text-uppercase">{{ __('Language') }}</div>
-                            @foreach (['en' => 'English', 'ms' => 'Bahasa Melayu', 'zh_CN' => '中文'] as $locale => $language)
-                            <form method="POST" action="{{ route('language.update') }}">
-                                @csrf
-                                <input type="hidden" name="locale" value="{{ $locale }}">
-                                <button class="dropdown-item d-flex align-items-center" type="submit" @if (app()->getLocale() === $locale) aria-current="true" @endif>
-                                    {{ $language }}
-                                    @if (app()->getLocale() === $locale)
-                                        <span class="bi bi-check ms-auto" aria-hidden="true"></span>
-                                    @endif
-                                </button>
-                            </form>
-                            @endforeach
-                            <div class="dropdown-divider"></div>
-                            <div class="dropdown-header text-uppercase">{{ __('Appearance') }}</div>
-                            <button class="dropdown-item d-flex align-items-center gap-2" type="button" value="light" data-theme-control="theme">
-                                <span class="bi bi-sun" aria-hidden="true"></span>{{ __('Light') }}
-                                <span class="bi bi-check dropdown-check-icon ms-auto text-600" aria-hidden="true"></span>
-                            </button>
-                            <button class="dropdown-item d-flex align-items-center gap-2" type="button" value="dark" data-theme-control="theme">
-                                <span class="bi bi-moon" aria-hidden="true"></span>{{ __('Dark') }}
-                                <span class="bi bi-check dropdown-check-icon ms-auto text-600" aria-hidden="true"></span>
-                            </button>
-                        </div>
+                        @include('layouts.guest.settings-content')
                     </div>
+                </li>
+                <li class="nav-item my-2 d-flex d-lg-none">
+                    <button class="nav-link border-0 bg-transparent" type="button" data-bs-toggle="modal" data-bs-target="#guestSettingsModal">
+                        <span class="bi bi-gear" aria-hidden="true"></span>
+                        <span class="ms-1">{{ __('Settings') }}</span>
+                    </button>
                 </li>
                 @auth
                     @if (auth()->user()->hasRole('customer'))
@@ -117,3 +99,23 @@
         </div>
     </div>
 </nav>
+
+<div class="modal fade guest-settings-modal" id="guestSettingsModal" tabindex="-1" aria-labelledby="guestSettingsModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div class="d-flex align-items-center gap-3">
+                    <span class="guest-settings-modal-icon"><span class="bi bi-gear-fill" aria-hidden="true"></span></span>
+                    <div>
+                        <h2 class="modal-title fs-5 mb-0" id="guestSettingsModalLabel">{{ __('Settings') }}</h2>
+                        <p class="small text-body-secondary mb-0">{{ __('Language') }} · {{ __('Appearance') }}</p>
+                    </div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ __('Close') }}"></button>
+            </div>
+            <div class="modal-body">
+                @include('layouts.guest.settings-content')
+            </div>
+        </div>
+    </div>
+</div>

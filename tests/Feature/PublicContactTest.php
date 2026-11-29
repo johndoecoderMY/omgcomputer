@@ -187,12 +187,6 @@ class PublicContactTest extends TestCase
             ->assertSee('Masukkan nombor servis anda');
 
         $this->withSession(['public_locale' => 'ms'])
-            ->get(route('custom-pc-builder.public'))
-            ->assertOk()
-            ->assertSee('Pratonton gaya PC anda.')
-            ->assertSee('Mulakan dengan keutamaan anda');
-
-        $this->withSession(['public_locale' => 'ms'])
             ->get(route('privacy'))
             ->assertOk()
             ->assertSee('Polisi Privasi')
@@ -213,12 +207,6 @@ class PublicContactTest extends TestCase
             ->assertSee('请输入服务编号');
 
         $this->withSession(['public_locale' => 'zh_CN'])
-            ->get(route('custom-pc-builder.public'))
-            ->assertOk()
-            ->assertSee('预览您喜欢的电脑外观')
-            ->assertSee('从您的优先需求开始');
-
-        $this->withSession(['public_locale' => 'zh_CN'])
             ->get(route('privacy'))
             ->assertOk()
             ->assertSee('隐私政策')
@@ -232,40 +220,13 @@ class PublicContactTest extends TestCase
             ->assertSee('登录以管理您的维修、项目和账户。');
     }
 
-    public function test_custom_pc_builder_page_is_public_and_homepage_has_no_custom_build_cta(): void
+    public function test_public_custom_pc_builder_routes_are_disabled(): void
     {
-        $this->assertSame(url('/custom-pc'), route('custom-pc-builder.public'));
-
-        $this->get(route('custom-pc-builder.public'))
-            ->assertOk()
-            ->assertSee('<title>Custom PC Builder | OMG Computer</title>', false)
-            ->assertSee('[data-bs-theme="dark"] .pc-builder-hero', false)
-            ->assertSee('[data-bs-theme="dark"] #build-process', false)
-            ->assertSee('Preview your PC style. We’ll help plan the build.')
-            ->assertSee('visual sample, not a live part selector')
-            ->assertSee('No component knowledge is needed.')
-            ->assertSee('data-pc-visual', false)
-            ->assertSee(asset('assets/img/omg/ready-built-pc-900.webp'), false)
-            ->assertSee('data-pc-canvas', false)
-            ->assertSee('Interactive 3D preview', false)
-            ->assertSee('scroll or pinch to zoom', false)
-            ->assertSee('custom-pc-builder-visual-', false)
-            ->assertSee('Request a quote on WhatsApp')
-            ->assertSee('wa.me/60104224350?text=', false)
-            ->assertSee('A few details are enough to get started.')
-            ->assertSee(asset('licenses/threejs-MIT.txt'), false)
-            ->assertSee(route('shop.public', ['type' => 'ready_built_pc']), false);
-
-        $this->assertFileExists(public_path('licenses/threejs-MIT.txt'));
-        $this->assertFileExists(public_path('assets/img/omg/ready-built-pc-900.webp'));
-
-        $this->get('/')
-            ->assertOk()
-            ->assertDontSee('Plan a custom build');
-
         $this->get('/custom-pc-builder')
-            ->assertStatus(301)
-            ->assertRedirect(route('custom-pc-builder.public'));
+            ->assertNotFound();
+
+        $this->get('/custom-pc')
+            ->assertNotFound();
     }
 
     public function test_guest_pages_show_back_link_without_breadcrumb_except_welcome_page(): void

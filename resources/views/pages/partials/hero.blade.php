@@ -5,7 +5,7 @@
 @endphp
 <section class="{{ ! empty($compact ?? false) ? 'py-3 py-lg-4' : 'py-8 py-lg-10' }} bg-body-tertiary overflow-hidden">
     <div class="container">
-        <div class="row align-items-center {{ ! empty($compact ?? false) ? 'g-3' : 'g-5' }}">
+        <div class="row align-items-center {{ ! empty($compact ?? false) ? 'g-3' : 'g-4 g-lg-5' }}">
             <div class="col-lg-6">
                 <span class="badge rounded-pill badge-subtle-primary mb-2 px-3 py-2">{{ __($eyebrow) }}</span>
                 <h1 class="{{ ! empty($compact ?? false) ? 'display-4' : 'display-3' }} fw-bold text-1000 mb-2">{{ __($heading) }}</h1>

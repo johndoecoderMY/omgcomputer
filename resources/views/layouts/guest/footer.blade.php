@@ -1,4 +1,4 @@
-<footer class="bg-dark pt-8 pb-4" >
+<footer class="bg-dark pt-5 pt-lg-8 pb-4">
     <div class="container">
         <div class="row gy-5">
             <div class="col-lg-4">

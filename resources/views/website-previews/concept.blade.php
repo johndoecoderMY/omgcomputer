@@ -213,7 +213,7 @@
         @else
         <section class="concept-hero">
             <div class="container">
-                <div class="row align-items-center g-5">
+                <div class="row align-items-center g-4 g-lg-5">
                     <div class="col-lg-6">
                         <p class="text-uppercase small fw-bold mb-3" style="color: var(--concept-accent)">{{ __($concept['eyebrow']) }}</p>
                         <h1 class="display-3 fw-bold lh-1 mb-4">{{ __($concept['headline']) }}</h1>

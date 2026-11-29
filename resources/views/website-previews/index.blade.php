@@ -145,6 +145,18 @@
         .portfolio-mosaic-card-2 { width: 62%; height: 42%; }
         .portfolio-mosaic-card-3 { width: 58%; height: 40%; }
         .portfolio-showcase { padding: 3.5rem 0; }
+        .portfolio-contact { padding-block: 3rem !important; }
+        .portfolio-contact-card { padding: .25rem !important; }
+        .portfolio-contact-card .card-body { padding: 1rem !important; }
+        .portfolio-contact-card h3 { font-size: 1.25rem; margin-bottom: .5rem; }
+        .portfolio-contact-card .btn {
+            display: flex;
+            justify-content: center;
+            width: 100%;
+            white-space: normal;
+            overflow-wrap: anywhere;
+            font-size: .925rem;
+        }
     }
     @media (prefers-reduced-motion: reduce) {
         .portfolio-mosaic-card, .portfolio-card { transition: none; }
@@ -276,9 +288,9 @@
         </div>
     </section>
 
-    <section class="portfolio-contact bg-body-tertiary py-7" id="contact" style="scroll-margin-top: 100px;">
+    <section class="portfolio-contact bg-body-tertiary py-5 py-lg-7" id="contact" style="scroll-margin-top: 100px;">
         <div class="container">
-            <div class="row align-items-center g-5">
+            <div class="row align-items-center g-4 g-lg-5">
                 <div class="col-lg-6">
                     <span class="contact-kicker fw-bold text-uppercase fs-10">{{ __('Ready for the next step?') }}</span>
                     <h2 class="h2 fw-bold text-1000 mt-2 mb-3">{{ __('Let’s get your computer sorted.') }}</h2>

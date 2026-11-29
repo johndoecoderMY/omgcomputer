@@ -76,12 +76,25 @@
         .landing-how-it-works { background: #0b1727; }
         .landing-how-it-works .text-1000 { color: #fff !important; }
         .landing-how-it-works .text-700 { color: #a9bdd5 !important; }
+        @media (max-width: 575.98px) {
+            .landing-contact-help-card { padding: .25rem !important; }
+            .landing-contact-help-card .card-body { padding: 1rem !important; }
+            .landing-contact-help-card h3 { font-size: 1.25rem; margin-bottom: .5rem; }
+            .landing-contact-help-card .btn {
+                display: flex;
+                justify-content: center;
+                width: 100%;
+                white-space: normal;
+                overflow-wrap: anywhere;
+                font-size: .925rem;
+            }
+        }
     </style>
     @endpush
 
     <section class="landing-hero d-flex align-items-center" id="home">
         <div class="container">
-            <div class="row align-items-center g-5 py-5">
+            <div class="row align-items-center g-4 g-lg-5 py-5">
                 <div class="col-lg-6">
                     <span class="hero-kicker badge rounded-pill mb-4 px-3 py-2">
                         <span class="bi bi-tools me-2" aria-hidden="true"></span>
@@ -212,7 +225,7 @@
 
     <section class="landing-how-it-works py-7" id="how-it-works">
         <div class="container">
-            <div class="row align-items-center g-5">
+            <div class="row align-items-center g-4 g-lg-5">
                 <div class="col-lg-5">
                     <span class="text-primary fw-bold text-uppercase fs-10">{{ __('Straightforward support') }}</span>
                     <h2 class="fw-bold text-1000 mt-2">{{ __('A clearer path to a working computer') }}</h2>
@@ -433,20 +446,20 @@
         </div>
     </section>
 
-    <section class="py-7" id="contact" style="scroll-margin-top: 100px;">
+    <section class="py-5 py-lg-7" id="contact" style="scroll-margin-top: 100px;">
         <div class="container">
-            <div class="row align-items-center g-5">
+            <div class="row align-items-center g-4 g-lg-5">
                    <div class="col-lg-6">
                         <span class="contact-kicker fw-bold text-primary text-uppercase fs-10">{{ __('Ready for the next step?') }}</span>
                         <h2 class="h2 fw-bold text-1000 mt-2 mb-3">{{ __('Let’s get your computer sorted.') }}</h2>
                         <p class="contact-copy lead mb-4">{{ __('Tell us what is happening and what device needs attention. We’ll help you figure out the next step.') }}</p>
                         <div class="d-flex flex-wrap gap-2">
                             <a href="{{ route('bookings.create') }}" class="btn btn-primary rounded-pill px-4">{{ __('Book a service') }}</a>
-                            <a href="#faq" class="btn btn-secondary rounded-pill px-4">{{ __('Read common questions') }}</a>
+                            <a href="#faq" class="btn btn-outline-primary rounded-pill px-4">{{ __('Read common questions') }}</a>
                         </div>
                     </div>
                 <div class="col-lg-6">
-                    <div class="card border-0 shadow-lg p-2">
+                    <div class="landing-contact-help-card card border-0 shadow-lg p-2">
                         <div class="card-body p-4 p-lg-5">
                             <span class="bi bi-headset text-primary fs-2 mb-3"></span>
                             <h3 class="h3 fw-bold text-1000">{{ __('Need a hand?') }}</h3>

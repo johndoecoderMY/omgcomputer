@@ -227,7 +227,7 @@
 
         <section class="py-6 py-lg-7 bg-body-tertiary">
             <div class="container">
-                <div class="row align-items-center g-5">
+                <div class="row align-items-center g-4 g-lg-5">
                     <div class="col-lg-4">
                         <span class="text-primary fw-bold text-uppercase fs-10">{{ __('How we work') }}</span>
                         <h2 class="fw-bold text-1000 mt-2">{{ __('A straightforward way forward.') }}</h2>

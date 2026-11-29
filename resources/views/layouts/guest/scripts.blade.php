@@ -11,7 +11,7 @@
     <script>
         (() => {
             const root = document.documentElement;
-            const themeButtons = document.querySelectorAll('#guest-settings-menu ~ .dropdown-menu [data-theme-control="theme"]');
+            const themeButtons = document.querySelectorAll('[data-theme-control="theme"]');
 
             const applyTheme = (theme) => {
                 const resolvedTheme = theme === 'dark' ? 'dark' : 'light';

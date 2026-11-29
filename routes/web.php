@@ -67,10 +67,6 @@ Route::post('/language', function (Request $request) {
 
     return redirect()->back();
 })->name('language.update');
-Route::view('/custom-pc', 'pages.custom-pc-builder')
-    ->middleware(SetPublicLocale::class)
-    ->name('custom-pc-builder.public');
-Route::redirect('/custom-pc-builder', '/custom-pc', 301)->name('custom-pc-builder.legacy');
 Route::get('/website-previews', [WebsitePreviewController::class, 'index'])
     ->middleware(SetPublicLocale::class)
     ->name('website-previews.index');
@@ -110,7 +106,6 @@ Route::get('/sitemap.xml', function () {
         ['loc' => route('about')],
         ['loc' => route('bookings.create')],
         ['loc' => route('shop.public')],
-        ['loc' => route('custom-pc-builder.public')],
         ['loc' => route('website-previews.index')],
         ['loc' => route('privacy')],
         ['loc' => route('refund-policy')],

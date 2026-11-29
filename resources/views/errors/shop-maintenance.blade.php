@@ -149,9 +149,6 @@
                             <a class="btn btn-primary rounded-pill px-4" href="{{ url('/') }}">
                                 <span class="bi bi-house me-2" aria-hidden="true"></span>{{ __('Back to home') }}
                             </a>
-                            <a class="btn btn-outline-primary rounded-pill px-4" href="{{ route('custom-pc-builder.public') }}">
-                                <span class="bi bi-pc-display-horizontal me-2" aria-hidden="true"></span>{{ __('Explore custom PC') }}
-                            </a>
                         </div>
 
                         <p class="small text-body-secondary mt-4 mb-0">
