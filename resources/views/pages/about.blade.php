@@ -58,16 +58,6 @@
                 background: var(--falcon-primary);
                 font-weight: 700;
             }
-            .about-page .about-company-section { background: #162b42; }
-            .about-page .about-company-section .text-1000 { color: #fff !important; }
-            .about-page .about-company-section .text-700 { color: #c2d0e0 !important; }
-            .about-page .about-company-actions {
-                display: flex;
-                flex-direction: column;
-                gap: .75rem;
-                width: 22rem;
-                max-width: 100%;
-            }
             .about-page .about-cta {
                 background: var(--falcon-body-bg, #fff);
             }
@@ -261,24 +251,38 @@
         </section>
 
         @if ($companyProfile->legal_name || $companyProfile->ssm_registration_number)
-            <section class="about-company-section py-5">
+            <section class="about-company-section py-5 py-lg-6 bg-body-tertiary">
                 <div class="container">
-                    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-4">
-                        <div>
-                            <span class="text-primary fw-bold text-uppercase fs-10">{{ __('Company details') }}</span>
-                            <h2 class="h5 text-1000 mt-2 mb-1">{{ $companyProfile->legal_name ?: 'OMG Computer' }}</h2>
-                            <p class="small text-700 mb-1">{{ __('OMG Computer is owned by OMG Empire.') }}</p>
-                            @if ($companyProfile->ssm_registration_number)
-                                <p class="small text-700 mb-0">{{ __('SSM registration no.') }}: {{ $companyProfile->ssm_registration_number }}</p>
-                            @endif
-                        </div>
-                        <div class="about-company-actions">
-                            <a class="btn btn-primary rounded-pill px-4" href="mailto:support@omgcomputer.my">
-                                <span class="bi bi-envelope me-2" aria-hidden="true"></span>support@omgcomputer.my
-                            </a>
-                            <a class="btn btn-success rounded-pill px-4" href="{{ $aboutWhatsappUrl }}" target="_blank" rel="noopener noreferrer">
-                                <span class="bi bi-whatsapp me-2" aria-hidden="true"></span>{{ __('Message us on WhatsApp') }}
-                            </a>
+                    <div class="card border-0 shadow-sm">
+                        <div class="card-body p-4 p-lg-5">
+                            <div class="row align-items-center g-4 g-lg-5">
+                                <div class="col-lg-7">
+                                    <span class="text-primary fw-bold text-uppercase fs-10">{{ __('Company details') }}</span>
+                                    <h2 class="h4 text-1000 mt-2 mb-2">{{ $companyProfile->legal_name ?: 'OMG Computer' }}</h2>
+                                    <p class="text-700 mb-3">{{ __('OMG Computer is owned by OMG Empire.') }}</p>
+                                    @if ($companyProfile->ssm_registration_number)
+                                        <div class="d-inline-flex align-items-center gap-2 rounded-pill bg-body-tertiary px-3 py-2">
+                                            <span class="bi bi-building-check text-primary" aria-hidden="true"></span>
+                                            <span class="small">
+                                                <span class="fw-semibold">{{ __('SSM registration no.') }}:</span>
+                                                <span class="font-monospace">{{ $companyProfile->ssm_registration_number }}</span>
+                                            </span>
+                                        </div>
+                                    @endif
+                                </div>
+                                <div class="col-lg-5">
+                                    <a class="d-flex align-items-center gap-3 rounded-3 bg-body-tertiary p-3 p-lg-4 text-decoration-none text-1000" href="mailto:support@omgcomputer.my">
+                                        <span class="about-principle-icon flex-shrink-0">
+                                            <span class="bi bi-envelope" aria-hidden="true"></span>
+                                        </span>
+                                        <span class="min-w-0">
+                                            <span class="d-block small text-700">{{ __('Contact') }}</span>
+                                            <span class="d-block small fw-semibold">support@<wbr>omgcomputer.my</span>
+                                        </span>
+                                        <span class="bi bi-arrow-up-right text-primary ms-auto" aria-hidden="true"></span>
+                                    </a>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>

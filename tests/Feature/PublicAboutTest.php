@@ -19,7 +19,7 @@ class PublicAboutTest extends TestCase
 
         $this->get(route('about'))
             ->assertOk()
-            ->assertSee('<title>About OMG Computer | OMG Computer</title>', false)
+            ->assertSee('<title>About OMG Computer in Kampar, Perak | OMG Computer</title>', false)
             ->assertSee('<link rel="canonical" href="'.route('about').'">', false)
             ->assertSee('Technology should make life easier.')
             ->assertSee('Clear advice')
@@ -29,7 +29,8 @@ class PublicAboutTest extends TestCase
             ->assertSee('OMG Computer is owned by OMG Empire.')
             ->assertSee('202603286108')
             ->assertSee('mailto:support@omgcomputer.my', false)
-            ->assertSee('Message us on WhatsApp')
+            ->assertDontSee('Message us on WhatsApp')
+            ->assertSee('WhatsApp us')
             ->assertDontSee('Contact OMG Computer')
             ->assertSee(asset('assets/img/omg/hero-technician-768.webp'), false)
             ->assertSee(route('bookings.create'), false)
