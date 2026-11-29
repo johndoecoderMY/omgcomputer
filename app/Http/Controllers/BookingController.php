@@ -207,7 +207,7 @@ class BookingController extends Controller
             ],
             'device_model' => ['exclude_unless:service_id,basic-troubleshooting', 'nullable', 'string', 'max:255'],
             'request_notes' => ['exclude_unless:service_id,basic-troubleshooting', 'nullable', 'string', 'max:3000'],
-            'customer_dropoff_at_shop' => ['exclude_unless:service_id,basic-troubleshooting', 'sometimes', 'boolean'],
+            'customer_dropoff_at_shop' => ['prohibited'],
             'pickup_address' => ['exclude_unless:service_id,basic-troubleshooting', 'exclude_if:customer_dropoff_at_shop,1', 'nullable', 'string', 'max:1000'],
             'dropoff_address' => ['exclude_unless:service_id,basic-troubleshooting', 'exclude_if:customer_dropoff_at_shop,1', 'nullable', 'string', 'max:1000'],
             'dropoff_same_as_pickup' => ['exclude_unless:service_id,basic-troubleshooting', 'exclude_if:customer_dropoff_at_shop,1', 'sometimes', 'boolean'],

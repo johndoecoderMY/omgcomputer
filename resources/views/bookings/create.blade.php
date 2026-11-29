@@ -193,13 +193,14 @@
                                                         </div>
                                                         <div class="form-check form-switch mb-3">
                                                             <input class="form-check-input" id="customer-dropoff-at-shop"
-                                                                name="customer_dropoff_at_shop" type="checkbox" value="1"
-                                                                @checked(old('customer_dropoff_at_shop'))>
+                                                                type="checkbox" value="1" disabled
+                                                                aria-describedby="shop-dropoff-unavailable">
                                                             <label class="form-check-label" for="customer-dropoff-at-shop">
                                                                 {{ __('I will drop off and collect the device at the shop.') }}
                                                             </label>
                                                         </div>
-                                                        <div id="booking-location-fields" @if (old('customer_dropoff_at_shop')) hidden @endif>
+                                                        <p class="form-text mt-n2 mb-3" id="shop-dropoff-unavailable">{{ __('Shop drop-off and collection are temporarily unavailable. Please use the pickup and drop-off address fields instead.') }}</p>
+                                                        <div id="booking-location-fields">
                                                         <div class="row g-2 mb-2">
                                                             <div class="col-12">
                                                                 <section class="card booking-location-card" id="pickup-location-card" aria-labelledby="pickup-location-title">
@@ -994,7 +995,7 @@
                         deviceDetailsEnabled = showDeviceDetails;
                         deviceDetails.hidden = !showDeviceDetails;
                         deviceModel.disabled = !showDeviceDetails;
-                        customerDropoffAtShop.disabled = !showDeviceDetails;
+                        customerDropoffAtShop.disabled = true;
                         bookingLocationFields.hidden = shopDropoffSelected;
                         pickupAddress.disabled = !showDeviceDetails || shopDropoffSelected;
                         dropoffSameAsPickup.disabled = !showDeviceDetails || shopDropoffSelected;

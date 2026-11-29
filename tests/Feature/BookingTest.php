@@ -337,8 +337,11 @@ class BookingTest extends TestCase
             ->assertSee('FYP Consultation')
             ->assertDontSee('Laptop cleaning')
             ->assertSee('id="device-details"', false)
-            ->assertSee('name="customer_dropoff_at_shop"', false)
+            ->assertSee('id="customer-dropoff-at-shop"', false)
+            ->assertSee('type="checkbox" value="1" disabled', false)
+            ->assertDontSee('name="customer_dropoff_at_shop"', false)
             ->assertSee('I will drop off and collect the device at the shop.')
+            ->assertSee('Shop drop-off and collection are temporarily unavailable.')
             ->assertSee('id="pickup-address"', false)
             ->assertSee('id="dropoff-address"', false)
             ->assertSee('hidden', false);
@@ -787,12 +790,16 @@ class BookingTest extends TestCase
             ->assertSee('View drop-off pin');
     }
 
-    public function test_customer_can_choose_shop_dropoff_without_sending_addresses_and_staff_can_see_it_on_ticket(): void
+    public function test_shop_dropoff_is_unavailable_for_new_bookings(): void
     {
         $date = Carbon::now('Asia/Kuala_Lumpur')->addDays(4);
         while ($date->isSunday()) {
             $date->addDay();
         }
+
+        $this->get(route('bookings.create'))
+            ->assertOk()
+            ->assertSee('Shop drop-off and collection are temporarily unavailable.');
 
         $this->post(route('bookings.store'), [
             'customer_name' => 'Shop Drop-off Customer',
@@ -808,42 +815,9 @@ class BookingTest extends TestCase
             'dropoff_same_as_pickup' => '1',
             'booking_date' => $date->toDateString(),
             'start_time' => '11:00',
-        ])->assertRedirect()->assertSessionHasNoErrors();
+        ])->assertSessionHasErrors('customer_dropoff_at_shop');
 
-        $booking = Booking::query()->firstOrFail();
-        $this->assertTrue($booking->customer_dropoff_at_shop);
-        $this->assertNull($booking->pickup_address);
-        $this->assertNull($booking->dropoff_address);
-        $this->assertNull($booking->pickup_latitude);
-        $this->assertNull($booking->pickup_longitude);
-        $this->get(route('bookings.confirmation', $booking->reference))
-            ->assertOk()
-            ->assertSee('Drop-off and collection')
-            ->assertSee('I will drop off and collect the device at the shop.')
-            ->assertDontSee('A stale pickup address');
-        $this->seed(PlannerRoleSeeder::class);
-        $staff = User::factory()->create();
-        $staff->assignRole('admin');
-        $this->actingAs($staff);
-        $this->get(route('bookings.show', $booking))
-            ->assertOk()
-            ->assertSee('I will drop off and collect the device at the shop.')
-            ->assertDontSee('Pickup address');
-
-        $this->post(route('tickets.store'), [
-            'booking_id' => $booking->id,
-            'device_type' => 'Computer',
-            'device_model' => 'Dell XPS 13',
-            'issue_description' => 'Computer/PC Troubleshooting',
-            'priority' => 'normal',
-        ])->assertSessionHasNoErrors();
-
-        $ticket = $booking->fresh()->repairTicket;
-        $this->assertNotNull($ticket);
-        $this->get(route('tickets.show', $ticket))
-            ->assertOk()
-            ->assertSee('Drop-off and collection')
-            ->assertSee('I will drop off and collect the device at the shop.');
+        $this->assertDatabaseCount('bookings', 0);
     }
 
     public function test_booking_datatable_filters_by_service_customer_and_appointment_datetime(): void
