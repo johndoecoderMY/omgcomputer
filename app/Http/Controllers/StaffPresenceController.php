@@ -22,7 +22,6 @@ class StaffPresenceController extends Controller
             'client_id' => ['required', 'uuid'],
             'active' => ['required', 'boolean'],
             'realtime_ready' => ['required', 'boolean'],
-            'include_roster' => ['sometimes', 'boolean'],
         ]);
 
         $presence->update(
@@ -32,17 +31,6 @@ class StaffPresenceController extends Controller
             (bool) $validated['realtime_ready'],
         );
 
-        if (! (bool) ($validated['include_roster'] ?? false)) {
-            return response()->json([]);
-        }
-
-        return response()->json([
-            'onlineStaff' => $presence->onlineStaff()
-                ->map(fn (User $staff): array => [
-                    'name' => $staff->name,
-                    'role' => $staff->hasRole('admin') ? 'Admin' : 'Staff',
-                ])
-                ->values(),
-        ]);
+        return response()->json([]);
     }
 }

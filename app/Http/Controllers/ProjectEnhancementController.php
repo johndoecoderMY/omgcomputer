@@ -281,6 +281,7 @@ class ProjectEnhancementController extends Controller
                 'retention_days' => $data['retention_days'] ?? null,
                 'action' => $data['action'],
                 'legal_hold' => $request->boolean('legal_hold'),
+                'archived_at' => null,
             ],
         );
 

@@ -46,11 +46,16 @@ class StaffPwaTest extends TestCase
         $beamsWorker = file_get_contents(public_path('service-worker.js'));
         $runtime = file_get_contents(public_path('assets/js/staff-service-worker-runtime.js'));
         $appScript = file_get_contents(resource_path('js/app.js'));
+        $offlineDraftScript = file_get_contents(resource_path('views/layouts/app/offline-drafts.blade.php'));
         $this->assertStringContainsString("importScripts('/assets/js/staff-service-worker-runtime.js')", $staffWorker);
         $this->assertStringContainsString("importScripts('https://js.pusher.com/beams/service-worker.js')", $beamsWorker);
         $this->assertStringContainsString("importScripts('/assets/js/staff-service-worker-runtime.js')", $beamsWorker);
         $this->assertStringContainsString("request.mode === 'navigate'", $runtime);
         $this->assertStringContainsString('caches.match(OFFLINE_URL)', $runtime);
+        $this->assertStringContainsString('const CACHE_NAME = `${CACHE_PREFIX}v3`;', $runtime);
+        $this->assertStringContainsString("const pendingStoreName = 'pending-submissions';", $offlineDraftScript);
+        $this->assertStringContainsString('const flushPendingSubmissions = () => {', $offlineDraftScript);
+        $this->assertStringContainsString('window.addEventListener(\'online\'', $offlineDraftScript);
         $this->assertStringContainsString('return `/build/${file}`;', $runtime);
         $this->assertStringContainsString('ACTIVATE_STAFF_PWA_UPDATE', $runtime);
         $this->assertStringContainsString("beamsInstanceId ? '/service-worker.js' : '/staff-service-worker.js'", $appScript);

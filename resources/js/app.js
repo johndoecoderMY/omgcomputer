@@ -224,8 +224,6 @@ let notificationChannelReady = false;
 let updateStaffPresence = () => {};
 
 if (page.dataset.staffPwa === 'true' && staffPresenceUrl && csrfToken) {
-    const roster = document.querySelector('[data-staff-online-roster]');
-    const count = document.querySelector('[data-staff-online-count]');
     const createClientId = () => {
         if (window.crypto?.randomUUID) {
             return window.crypto.randomUUID();
@@ -257,40 +255,12 @@ if (page.dataset.staffPwa === 'true' && staffPresenceUrl && csrfToken) {
                     client_id: clientId,
                     active,
                     realtime_ready: active && realtimeReady,
-                    include_roster: Boolean(roster && count),
                 }),
                 keepalive,
             });
             if (!response.ok) {
                 throw new Error(`Presence update failed with status ${response.status}.`);
             }
-
-            const payload = await response.json();
-            if (!roster || !count || !Array.isArray(payload.onlineStaff)) {
-                return;
-            }
-
-            roster.replaceChildren();
-            count.textContent = String(payload.onlineStaff.length);
-            if (payload.onlineStaff.length === 0) {
-                const empty = document.createElement('div');
-                empty.className = 'list-group-item small text-body-secondary';
-                empty.textContent = 'No staff are currently viewing the website.';
-                roster.append(empty);
-                return;
-            }
-
-            payload.onlineStaff.forEach((staff) => {
-                const row = document.createElement('div');
-                row.className = 'list-group-item d-flex justify-content-between align-items-center';
-                const name = document.createElement('span');
-                name.textContent = staff.name;
-                const role = document.createElement('span');
-                role.className = 'small text-body-secondary';
-                role.textContent = staff.role;
-                row.append(name, role);
-                roster.append(row);
-            });
         }).catch((error) => {
             console.error('Could not update staff presence.', error);
         });
@@ -852,7 +822,7 @@ const addAppNotificationToMenu = (notification) => {
     }
 
     shownNotificationIds.add(id);
-    void playNotificationSoundOnce(id);
+    void playNotificationSoundOnce(notification.id);
 
     const list = document.getElementById('navbar-notifications-list');
     const count = document.getElementById('unread-notifications-count');

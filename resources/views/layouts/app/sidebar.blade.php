@@ -384,10 +384,7 @@
                                 </ul>
                             </li>
                             <li class="nav-item"><a class="nav-link" href="{{ route('shop.products.index') }}"><span class="nav-link-text ps-1">Products</span></a></li>
-                            <li class="nav-item"><a class="nav-link" href="{{ route('shop.products.grid') }}"><span class="nav-link-text ps-1">Product grid</span></a></li>
                             <li class="nav-item"><a class="nav-link" href="{{ route('shop.orders.index') }}"><span class="nav-link-text ps-1">Orders</span></a></li>
-                            <li class="nav-item"><a class="nav-link" href="{{ route('shop.orders.status-board') }}"><span class="nav-link-text ps-1">Order status board</span></a></li>
-                            <li class="nav-item"><a class="nav-link" href="{{ route('shop.orders.customer-preview') }}"><span class="nav-link-text ps-1">Customer status preview</span></a></li>
                         </ul>
                         @if (auth()->user()->hasRole('admin') || auth()->user()->can('products.view'))
                             <a class="nav-link" href="{{ route('products.index') }}">

@@ -105,11 +105,14 @@ Route::get('/sitemap.xml', function () {
         ['loc' => url('/')],
         ['loc' => route('about')],
         ['loc' => route('bookings.create')],
+        ['loc' => route('repairs.track.form')],
         ['loc' => route('shop.public')],
         ['loc' => route('website-previews.index')],
+        ['loc' => route('data-deletion.instructions')],
         ['loc' => route('privacy')],
         ['loc' => route('refund-policy')],
         ['loc' => route('shipping-policy')],
+        ['loc' => route('toc')],
         ['loc' => route('terms')],
     ]);
 
@@ -440,8 +443,6 @@ Route::middleware(['auth', 'password.changed', 'verified', 'workspace.access'])-
         Route::get('/orders', 'orders')->name('orders.index');
         Route::get('/orders/datatable', 'ordersDatatable')->name('orders.datatable');
         Route::get('/orders/status-board', 'orderStatusBoard')->name('orders.status-board');
-        Route::get('/orders/status-board/datatable', 'orderStatusDatatable')->name('orders.status-board.datatable');
-        Route::get('/orders/customer-preview', 'orderStatusPreview')->name('orders.customer-preview');
         Route::patch('/orders/{order}/tracking-number', 'updateOrderTrackingNumber')->name('orders.tracking-number');
         Route::get('/orders/{order}', 'showOrder')->name('orders.show');
         Route::patch('/orders/{order}/status', 'updateOrderStatus')->name('orders.status');

@@ -446,6 +446,9 @@ class ShopTest extends TestCase
         $staff = $this->staffUser();
         $this->actingAs($staff)
             ->get(route('shop.products.grid', $filters))
+            ->assertRedirect(route('shop.products.index', [...$filters, 'view' => 'grid']));
+        $this->actingAs($staff)
+            ->get(route('shop.products.index', [...$filters, 'view' => 'grid']))
             ->assertOk()
             ->assertSee('aria-label="Product pagination"', false)
             ->assertSeeText('Showing 1 to 12 of 15 results')
@@ -1590,11 +1593,13 @@ class ShopTest extends TestCase
         $this->actingAs($user)->get(route('shop.products.index'))
             ->assertOk()
             ->assertSee('id="shop-products-table"', false)
+            ->assertSee('aria-label="Product layout"', false)
             ->assertSee('data-datatable', false)
             ->assertSee(route('shop.products.datatable'), false)
             ->assertSee('shop-stock-modal', false)
             ->assertSee(route('shop.custom-pc-builder'), false)
-            ->assertSee(route('shop.products.grid'), false);
+            ->assertSee(route('shop.products.index', ['view' => 'grid']), false)
+            ->assertDontSee('Product grid');
         $this->actingAs($user)->getJson(route('shop.products.datatable', [
             'draw' => 1,
             'start' => 0,
@@ -1604,12 +1609,12 @@ class ShopTest extends TestCase
             ->assertJsonPath('data.0.sku', 'SHOP-SSD-01')
             ->assertJsonPath('data.0.product', fn (string $product): bool => str_contains($product, '<img ') && str_contains($product, 'shop-products/test-product.jpg'))
             ->assertJsonPath('data.0.actions', fn (string $actions): bool => str_contains($actions, 'data-bs-target="#shop-stock-modal"'));
-        $this->actingAs($user)->get(route('shop.products.grid'))
+        $this->actingAs($user)->get(route('shop.products.index', ['view' => 'grid']))
             ->assertOk()
-            ->assertDontSee('id="shop-products-grid-table"', false)
+            ->assertSee('aria-label="Product layout"', false)
             ->assertSee('NVMe SSD')
             ->assertDontSee('Add to cart');
-        $this->actingAs($user)->get(route('shop.products.grid', ['type' => 'storage']))
+        $this->actingAs($user)->get(route('shop.products.index', ['view' => 'grid', 'type' => 'storage']))
             ->assertOk()
             ->assertSee('NVMe SSD');
         $this->actingAs($user)->get(route('shop.products.show', $product))
@@ -1700,28 +1705,34 @@ class ShopTest extends TestCase
             'quantity_change' => -2,
         ]);
 
-        $this->actingAs($notifiedAdmin)->get(route('shop.orders.index'))->assertOk()->assertSee('data-datatable', false);
+        $this->actingAs($notifiedAdmin)->get(route('shop.orders.index'))
+            ->assertOk()
+            ->assertSee('data-datatable', false)
+            ->assertSee('Update status')
+            ->assertDontSee('Order status board')
+            ->assertDontSee('Customer status preview');
+        $this->get(route('shop.orders.index'))->assertSee('Update status');
         $this->getJson(route('shop.orders.datatable', [
             'draw' => 1,
             'start' => 0,
             'length' => 25,
         ]))->assertOk()
             ->assertJsonPath('recordsTotal', 1)
-            ->assertJsonPath('data.0.order', fn (string $orderLink): bool => str_contains($orderLink, $order->order_number));
+            ->assertJsonPath('data.0.order', fn (string $orderLink): bool => str_contains($orderLink, $order->order_number))
+            ->assertJsonPath('data.0.actions', fn (string $actions): bool => str_contains($actions, 'Awaiting payment'));
         $this->get(route('shop.orders.show', $order))
             ->assertOk()
             ->assertSee($user->name)
             ->assertSee('1 Main Street');
-        $this->get(route('shop.orders.status-board'))->assertOk()->assertSee('data-datatable', false);
-        $this->getJson(route('shop.orders.status-board.datatable', [
+        $this->get(route('shop.orders.status-board'))->assertRedirect(route('shop.orders.index'));
+        $this->getJson(route('shop.orders.datatable', [
             'draw' => 1,
             'start' => 0,
             'length' => 25,
-        ]))->assertOk()->assertJsonPath('recordsTotal', 1);
-        $this->get(route('shop.orders.customer-preview'))
-            ->assertOk()
-            ->assertSee('This staff-only preview')
-            ->assertSee('SHOP-DEMO-ORDER-003');
+        ]))->assertOk()
+            ->assertJsonPath('recordsTotal', 1)
+            ->assertJsonPath('data.0.actions', fn (string $actions): bool => str_contains($actions, 'Awaiting payment'));
+        $this->get('/shop/orders/customer-preview')->assertNotFound();
         $this->get(route('shop.chip.return', $order->uuid))
             ->assertRedirect(route('shop.orders.show', $order))
             ->assertSessionHas('info');
@@ -1822,7 +1833,7 @@ class ShopTest extends TestCase
         ]);
 
         $this->actingAs($actor)->patch(route('shop.orders.status', $order), ['status' => 'processing'])
-            ->assertRedirect(route('shop.orders.status-board'));
+            ->assertRedirect(route('shop.orders.index'));
 
         $this->assertSame('processing', $order->fresh()->status);
         $this->patch(route('shop.orders.tracking-number', $order), [
@@ -2035,7 +2046,7 @@ class ShopTest extends TestCase
             'quantity' => 2,
             'note' => 'Damaged',
             'view' => 'grid',
-        ])->assertRedirect(route('shop.products.grid'));
+        ])->assertRedirect(route('shop.products.index', ['view' => 'grid']));
 
         $this->assertSame(5, $part->fresh()->stock_quantity);
         $this->assertDatabaseHas('inventory_movements', [

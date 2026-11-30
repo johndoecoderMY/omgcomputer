@@ -4,7 +4,7 @@
     <url>
         <loc>{{ $url['loc'] }}</loc>
         @if (isset($url['lastmod']))
-            <lastmod>{{ $url['lastmod']->toAtomString() }}</lastmod>
+            <lastmod>{{ $url['lastmod'] instanceof \DateTimeInterface ? \Illuminate\Support\Carbon::instance($url['lastmod'])->toAtomString() : \Illuminate\Support\Carbon::parse($url['lastmod'])->toAtomString() }}</lastmod>
         @endif
     </url>
 @endforeach

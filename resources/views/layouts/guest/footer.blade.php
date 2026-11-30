@@ -83,7 +83,7 @@
                         <ul class="list-unstyled mb-0">
                             <li class="mb-2"><a class="link-600" href="{{ route('privacy') }}">{{ __('Privacy policy') }}</a></li>
                             <li class="mb-2"><a class="link-600" href="{{ route('refund-policy') }}">{{ __('Refund policy') }}</a></li>
-                            <li class="mb-2"><a class="link-600" href="{{ route('shipping-policy') }}">{{ __('Shipping & returns policy') }}</a></li>
+                            <li class="mb-2"><a class="link-600" href="{{ route('shipping-policy') }}">{{ __('Shipping policy') }}</a></li>
                             <li class="mb-2"><a class="link-600" href="{{ route('terms') }}">{{ __('Terms of service') }}</a></li>
                             <li><a class="link-600" href="{{ route('data-deletion.instructions') }}">{{ __('Data deletion') }}</a></li>
                         </ul>

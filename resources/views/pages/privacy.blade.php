@@ -45,9 +45,13 @@
                                 <h2 class="h4 fw-bold text-1000">{{ __('Your choices') }}</h2>
                                 <p class="text-700 mb-0">{{ __('You may contact us to request access to or correction of your personal information, or to ask for deletion. We may need to retain some records to complete a service, resolve a dispute, protect the website, or meet legal and accounting obligations. To disconnect Meta app data, see our ') }}<a href="{{ route('data-deletion.instructions') }}">{{ __('data deletion instructions') }}</a>.</p>
                             </div>
+                            <div class="mb-3">
+                                <h2 class="h4 fw-bold text-1000">{{ __('Scope of deletion requests') }}</h2>
+                                <p class="text-700 mb-0">{{ __('Requests to delete Meta app connections remove the associated Page and advertising-account tokens and connection records. Requests to delete general OMG Computer account or service records are handled separately and may require enough identifying information to locate the relevant records. We do not treat Facebook or Meta connection removal as deletion of records held for separate services, bookings, orders, repairs, or legal and accounting obligations.') }}</p>
+                            </div>
                             <div class="mb-0">
                                 <h2 class="h4 fw-bold text-1000">{{ __('Contact and updates') }}</h2>
-                                <p class="text-700 mb-0">{{ __('For a privacy question or request, contact us through the ') }}<a href="{{ url('/') }}#contact">{{ __('website contact section') }}</a>{{ __('. We may update this policy when our services or practices change; the current version will be posted here.') }}</p>
+                                <p class="text-700 mb-0">{{ __('For a privacy question or request, contact us through the ') }}<a href="{{ url('/') }}#contact">{{ __('website contact section') }}</a>{{ __('. Effective date: November 30, 2026. We may update this policy when our services or practices change; the current effective date and version will be posted here.') }}</p>
                             </div>
                         </div>
                     </div>

@@ -192,6 +192,9 @@
                         <label class="form-label">After retention</label>
                         <select class="form-select mb-2" name="action"><option value="archive" @selected(($project->retentionPolicy?->action ?? 'archive') === 'archive')>Archive</option><option value="delete" @selected(($project->retentionPolicy?->action ?? '') === 'delete')>Delete</option></select>
                         <div class="form-check mb-3"><input class="form-check-input" type="checkbox" name="legal_hold" value="1" id="legal-hold" @checked($project->retentionPolicy?->legal_hold)><label class="form-check-label" for="legal-hold">Legal hold</label></div>
+                        @if ($project->retentionPolicy?->archived_at)
+                            <p class="small text-body-secondary mb-2">Archived {{ $project->retentionPolicy->archived_at->format('M j, Y g:i A') }}.</p>
+                        @endif
                         <button class="btn btn-primary w-100">Save retention policy</button>
                     </form>
                 </div>

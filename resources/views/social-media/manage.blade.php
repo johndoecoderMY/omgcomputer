@@ -222,7 +222,7 @@
                             <dt class="col-6">Videos</dt><dd class="col-6">{{ isset($tiktokProfile['video_count']) ? number_format($tiktokProfile['video_count']) : 'Unavailable' }}</dd>
                             <dt class="col-6">Bio</dt><dd class="col-6">{{ $tiktokProfile['bio_description'] ?? 'Not set' }}</dd>
                         </dl>
-                        <p class="small text-body-secondary mt-3 mb-0">TikTok’s Display API is read-only. Profile editing and comment management are not available through this API.</p>
+                        <p class="small text-body-secondary mt-3 mb-0">Profile editing and comment management are not available through TikTok’s API. Content Posting API publishing requires app approval and reconnecting the account.</p>
                     @else
                         <p class="mb-0 text-body-secondary">TikTok’s API provides profile details and follower statistics after account authorization. Editing profile fields and managing comments are not supported.</p>
                         @if ($configured['tiktok'])

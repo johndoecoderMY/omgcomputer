@@ -3,7 +3,7 @@
 
     const CACHE_PREFIX = 'omg-staff-pwa-';
     // Bump this version when the offline shell or cached asset policy changes.
-    const CACHE_NAME = `${CACHE_PREFIX}v2`;
+    const CACHE_NAME = `${CACHE_PREFIX}v3`;
     const OFFLINE_URL = '/offline.html';
     const CORE_ASSETS = [
         OFFLINE_URL,

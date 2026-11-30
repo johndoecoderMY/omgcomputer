@@ -50,12 +50,19 @@
                                     {{ __('When Facebook submits a verified deletion callback, this app deletes the associated encrypted Page and ad-account access tokens and connection records. The request is processed immediately. Content already published to Facebook is not removed from Facebook by this callback; remove published posts directly on Facebook.') }}
                                 </p>
                             </div>
-                            <div class="mb-0">
+                            <div class="mb-3">
                                 <h2 class="h4 fw-bold text-1000">{{ __('Check request status') }}</h2>
                                 <p class="text-700 mb-0">
                                     {{ __('Facebook’s deletion callback returns a private status URL and confirmation code. Open the supplied URL to see whether the deletion request has been completed. Keep that URL private. For more information about our handling of personal information, read our') }} <a href="{{ route('privacy') }}">{{ __('privacy policy') }}</a>.
                                 </p>
                             </div>
+                            <div class="mb-0">
+                                <h2 class="h4 fw-bold text-1000">{{ __('General account data') }}</h2>
+                                <p class="text-700 mb-0">
+                                    {{ __('This Meta callback applies only to Meta app connections. To request deletion of other account, order, booking, repair, billing, or website-project records, contact us through the') }} <a href="{{ url('/') }}#contact">{{ __('website contact section') }}</a>{{ __('and identify the records you want removed. We may retain required records to complete a service, resolve a dispute, protect the website, or meet legal and accounting obligations.') }}
+                                </p>
+                            </div>
+                            <p class="small text-body-secondary mt-3 mb-0">{{ __('Effective November 30, 2026.') }}</p>
                         </div>
                     </div>
                 </div>

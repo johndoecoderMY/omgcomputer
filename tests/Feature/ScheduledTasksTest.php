@@ -16,4 +16,13 @@ class ScheduledTasksTest extends TestCase
         $this->assertStringContainsString('--only-db', $backupEvent->command);
         $this->assertStringNotContainsString('--only-files', $backupEvent->command);
     }
+
+    public function test_project_retention_runs_daily(): void
+    {
+        $retentionEvent = collect(app(Schedule::class)->events())
+            ->first(fn ($event) => str_contains($event->command, 'projects:apply-retention'));
+
+        $this->assertNotNull($retentionEvent);
+        $this->assertSame('0 4 * * *', $retentionEvent->expression);
+    }
 }

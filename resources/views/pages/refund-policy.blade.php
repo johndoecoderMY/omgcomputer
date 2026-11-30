@@ -37,17 +37,21 @@
 
                             <div class="mb-3">
                                 <h2 class="h4 fw-bold text-1000">{{ __('Cancellations and deposits') }}</h2>
-                                <p class="text-700 mb-0">{{ __('A booking request is subject to confirmation by our team. If you need to cancel or reschedule, contact us as soon as possible. We will confirm any applicable charges or refund for payments already made, including costs for parts ordered specifically for the work, before proceeding where practicable.') }}</p>
+                                <p class="text-700 mb-0">{{ __('A booking request is subject to confirmation by our team. If you need to cancel or reschedule, contact us as soon as possible. We will confirm any applicable booking or cancellation charge and whether a deposit is refundable before charging or refunding it. Where practicable, charges for work completed or parts or third-party services already committed specifically for the work may be deducted, subject to the agreement and applicable law.') }}</p>
                             </div>
 
                             <div class="mb-3">
                                 <h2 class="h4 fw-bold text-1000">{{ __('Refund processing') }}</h2>
-                                <p class="text-700 mb-0">{{ __('Where a refund is approved, we will confirm the amount and method. Online payments are processed through CHiP, and the time for a refund to appear may depend on the payment provider or bank.') }}</p>
+                                <p class="text-700 mb-0">{{ __('Where a refund is approved, we will confirm the amount, method, and any deduction before processing it. Online payments are processed through CHiP. Processing and banking providers determine how quickly funds appear, and the time may vary; we do not promise a fixed provider-independent refund date.') }}</p>
                             </div>
 
-                            <div class="mb-0">
+                            <div class="mb-3">
                                 <h2 class="h4 fw-bold text-1000">{{ __('Request help') }}</h2>
                                 <p class="text-700 mb-0">{{ __('Contact us through the ') }}<a href="{{ url('/') }}#contact">{{ __('website contact section') }}</a>{{ __(' and include your name, order or repair reference, purchase date, and a description of the issue.') }}</p>
+                            </div>
+                            <div class="mb-0">
+                                <h2 class="h4 fw-bold text-1000">{{ __('Policy date') }}</h2>
+                                <p class="text-700 mb-0">{{ __('Effective November 30, 2026.') }}</p>
                             </div>
                         </div>
                     </div>

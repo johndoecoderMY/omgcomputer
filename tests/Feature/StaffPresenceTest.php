@@ -22,7 +22,7 @@ class StaffPresenceTest extends TestCase
         $this->seed(PlannerRoleSeeder::class);
     }
 
-    public function test_staff_heartbeat_lists_active_staff_and_dashboard_shows_them(): void
+    public function test_staff_heartbeat_tracks_active_staff_without_showing_a_roster(): void
     {
         $admin = User::factory()->create(['name' => 'Avery Admin']);
         $admin->assignRole('admin');
@@ -36,20 +36,16 @@ class StaffPresenceTest extends TestCase
                 'client_id' => 'e57b8d7c-f5a3-4f66-9e2f-a6e7c0ebfa9f',
                 'active' => true,
                 'realtime_ready' => true,
-                'include_roster' => true,
             ])
             ->assertOk()
-            ->assertJsonCount(1, 'onlineStaff')
-            ->assertJsonPath('onlineStaff.0.name', 'Avery Admin')
-            ->assertJsonPath('onlineStaff.0.role', 'Admin');
+            ->assertExactJson([]);
 
         $this->assertTrue(app(StaffPresenceTracker::class)->isActivelyViewing($admin));
         $this->assertFalse(app(StaffPresenceTracker::class)->isActivelyViewing($staff));
 
         $this->get(route('dashboard'))
             ->assertOk()
-            ->assertSee('Staff currently viewing')
-            ->assertSee('Avery Admin');
+            ->assertDontSee('Staff currently viewing');
     }
 
     public function test_active_staff_keep_in_app_notifications_but_do_not_get_redundant_push(): void
@@ -87,7 +83,7 @@ class StaffPresenceTest extends TestCase
             ->assertForbidden();
     }
 
-    public function test_presence_heartbeat_omits_roster_unless_dashboard_requests_it(): void
+    public function test_presence_heartbeat_always_omits_roster(): void
     {
         $staff = User::factory()->create();
         $staff->assignRole('member');

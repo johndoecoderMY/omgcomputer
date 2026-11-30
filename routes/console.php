@@ -13,3 +13,4 @@ Schedule::command('backup:run --only-db')->daily()->at('02:00')->withoutOverlapp
 Schedule::command('backup:monitor')->daily()->at('03:00')->withoutOverlapping();
 Schedule::command('meta-content:publish-scheduled')->everyMinute()->withoutOverlapping();
 Schedule::command('marketplaces:sync-shopee-orders')->everyFifteenMinutes()->withoutOverlapping();
+Schedule::command('projects:apply-retention')->daily()->at('04:00')->withoutOverlapping();

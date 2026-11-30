@@ -6,6 +6,24 @@ use Tests\TestCase;
 
 class PublicContactTest extends TestCase
 {
+    public function test_tiktok_domain_verification_files_are_available(): void
+    {
+        $verificationFiles = [
+            'tiktokUg58iFfp5SNCRf3yR2C8DWhUOBj3rkmp.txt' => 'Ug58iFfp5SNCRf3yR2C8DWhUOBj3rkmp',
+            'tiktokmVnzM7KupD57ILZKDpP9XhBAjzBHtyOW.txt' => 'mVnzM7KupD57ILZKDpP9XhBAjzBHtyOW',
+        ];
+
+        foreach ($verificationFiles as $filename => $code) {
+            $path = public_path($filename);
+
+            $this->assertFileExists($path);
+            $this->assertSame(
+                'tiktok-developers-site-verification='.$code,
+                trim((string) file_get_contents($path)),
+            );
+        }
+    }
+
     public function test_robots_txt_allows_public_pages_and_points_to_the_sitemap(): void
     {
         $robots = file_get_contents(public_path('robots.txt'));

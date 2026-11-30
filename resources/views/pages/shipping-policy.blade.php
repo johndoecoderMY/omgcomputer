@@ -49,6 +49,10 @@
                                 <h2 class="h4 fw-bold text-1000">{{ __('Damaged, incorrect, or missing items') }}</h2>
                                 <p class="text-700 mb-0">{{ __('Contact us promptly with your order reference, details, and photographs if an order arrives damaged, incorrect, or incomplete so we can investigate with the carrier or supplier. This request to report promptly does not remove any rights you have under applicable law.') }}</p>
                             </div>
+                            <div class="mt-3 mb-0">
+                                <h2 class="h4 fw-bold text-1000">{{ __('Policy date') }}</h2>
+                                <p class="text-700 mb-0">{{ __('Effective November 30, 2026.') }}</p>
+                            </div>
                         </div>
                     </div>
                 </div>

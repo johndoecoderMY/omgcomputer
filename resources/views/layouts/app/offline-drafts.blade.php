@@ -5,6 +5,7 @@
 
         const databaseName = 'omg-staff-offline-drafts';
         const storeName = 'drafts';
+        const pendingStoreName = 'pending-submissions';
         const draftLifetime = 7 * 24 * 60 * 60 * 1000;
         const maxFileBytes = 80 * 1024 * 1024;
         const pendingSubmissionKey = 'omg-staff-offline-draft-pending';
@@ -23,9 +24,14 @@
                         return;
                     }
 
-                    const request = window.indexedDB.open(databaseName, 1);
+                    const request = window.indexedDB.open(databaseName, 2);
                     request.onupgradeneeded = () => {
-                        request.result.createObjectStore(storeName, { keyPath: 'key' });
+                        if (!Array.from(request.result.objectStoreNames).includes(storeName)) {
+                            request.result.createObjectStore(storeName, { keyPath: 'key' });
+                        }
+                        if (!Array.from(request.result.objectStoreNames).includes(pendingStoreName)) {
+                            request.result.createObjectStore(pendingStoreName, { keyPath: 'key' });
+                        }
                     };
                     request.onsuccess = () => resolve(request.result);
                     request.onerror = () => reject(request.error || new Error('Could not open offline draft storage.'));
@@ -66,6 +72,39 @@
                 transaction.oncomplete = resolve;
                 transaction.onerror = () => reject(transaction.error || new Error('Could not clear the offline draft.'));
                 transaction.onabort = () => reject(transaction.error || new Error('Could not clear the offline draft.'));
+            });
+        };
+
+        const putPendingSubmission = async (submission) => {
+            const database = await getDatabase();
+            return new Promise((resolve, reject) => {
+                const transaction = database.transaction(pendingStoreName, 'readwrite');
+                transaction.objectStore(pendingStoreName).put(submission);
+                transaction.oncomplete = resolve;
+                transaction.onerror = () => reject(transaction.error || new Error('Could not queue the offline submission.'));
+                transaction.onabort = () => reject(transaction.error || new Error('Could not queue the offline submission.'));
+            });
+        };
+
+        const getPendingSubmissions = async () => {
+            const database = await getDatabase();
+            return new Promise((resolve, reject) => {
+                const transaction = database.transaction(pendingStoreName, 'readonly');
+                const request = transaction.objectStore(pendingStoreName).getAll();
+                request.onsuccess = () => resolve(request.result || []);
+                request.onerror = () => reject(request.error || new Error('Could not read queued offline submissions.'));
+                transaction.onabort = () => reject(transaction.error || new Error('Could not read queued offline submissions.'));
+            });
+        };
+
+        const deletePendingSubmission = async (key) => {
+            const database = await getDatabase();
+            return new Promise((resolve, reject) => {
+                const transaction = database.transaction(pendingStoreName, 'readwrite');
+                transaction.objectStore(pendingStoreName).delete(key);
+                transaction.oncomplete = resolve;
+                transaction.onerror = () => reject(transaction.error || new Error('Could not clear the queued offline submission.'));
+                transaction.onabort = () => reject(transaction.error || new Error('Could not clear the queued offline submission.'));
             });
         };
 
@@ -217,6 +256,8 @@
             return {
                 key: getDraftKey(form),
                 userId: body.dataset.notificationsUser,
+                action: form.action,
+                method: form.method.toUpperCase(),
                 fields,
                 files,
                 dynamicCounts: {
@@ -476,6 +517,91 @@
             }
         };
 
+        const replaySubmission = async (submission) => {
+            const formData = new FormData();
+            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content;
+            if (csrfToken) formData.append('_token', csrfToken);
+
+            const method = (submission.method || 'POST').toUpperCase();
+            if (method !== 'POST') formData.append('_method', method);
+
+            (submission.fields || []).forEach((field) => {
+                if (field.type === 'checkbox' || field.type === 'radio') {
+                    if (field.checked) formData.append(field.name, field.value || '1');
+                    return;
+                }
+
+                if (Array.isArray(field.value)) {
+                    field.value.forEach((value) => formData.append(field.name, value));
+                } else {
+                    formData.append(field.name, field.value == null ? '' : field.value);
+                }
+            });
+
+            (submission.files || []).forEach((fileRecord) => {
+                (fileRecord.items || []).forEach((item) => {
+                    formData.append(fileRecord.name, new File([item.blob], item.name, {
+                        type: item.type,
+                        lastModified: item.lastModified,
+                    }));
+                });
+            });
+
+            const response = await fetch(submission.action, {
+                method: 'POST',
+                body: formData,
+                credentials: 'same-origin',
+                headers: {
+                    Accept: 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                    ...(csrfToken ? { 'X-CSRF-TOKEN': csrfToken } : {}),
+                },
+                redirect: 'follow',
+            });
+
+            if (response.status === 419 || response.status === 401 || response.status === 403) {
+                throw new Error(`Submission needs authentication or a fresh CSRF token (HTTP ${response.status}).`);
+            }
+            if (!response.ok) {
+                throw new Error(`Submission was rejected (HTTP ${response.status}).`);
+            }
+
+            await deletePendingSubmission(submission.key);
+            await deleteDraftByKey(submission.key);
+        };
+
+        let flushPromise = null;
+        const flushPendingSubmissions = () => {
+            if (!navigator.onLine) return Promise.resolve(0);
+            if (flushPromise) return flushPromise;
+
+            flushPromise = getPendingSubmissions()
+                .then(async (submissions) => {
+                    let submitted = 0;
+                    for (const submission of submissions) {
+                        try {
+                            await replaySubmission(submission);
+                            submitted++;
+                            document.querySelectorAll('form[data-offline-draft]').forEach((form) => {
+                                if (getDraftKey(form) === submission.key) {
+                                    delete form.dataset.offlineDraftCreatedAt;
+                                    delete form.dataset.offlineDraftSaved;
+                                    setStatus(form, 'Your queued offline submission was synchronized successfully.', 'success', false);
+                                }
+                            });
+                        } catch (error) {
+                            console.error('Could not synchronize an offline staff submission.', error);
+                        }
+                    }
+                    return submitted;
+                })
+                .finally(() => {
+                    flushPromise = null;
+                });
+
+            return flushPromise;
+        };
+
         const handleSubmit = (event) => {
             const form = event.target instanceof HTMLFormElement ? event.target : null;
             if (!form?.dataset.offlineDraft || event.defaultPrevented) return;
@@ -494,7 +620,15 @@
                 event.preventDefault();
                 event.stopImmediatePropagation();
                 saveDraft(form).then(() => {
-                    setStatus(form, 'You are offline. Your draft is saved on this device; reconnect, then submit it manually.', 'warning', true);
+                    setStatus(form, 'You are offline. Your draft and submission are queued on this device and will synchronize when connectivity returns.', 'warning', true);
+                    return getDraft(getDraftKey(form)).then((draft) => {
+                        if (!draft) return;
+                        return putPendingSubmission({
+                            ...draft,
+                            key: draft.key,
+                            queuedAt: Date.now(),
+                        });
+                    });
                 }).catch((error) => {
                     console.error('Could not save the offline draft.', error);
                     setStatus(form, 'You are offline and the local backup failed. Keep this page open; nothing was submitted.', 'danger');
@@ -535,6 +669,11 @@
 
         const initialize = () => {
             initializeForms();
+            if (navigator.onLine) {
+                flushPendingSubmissions().catch((error) => {
+                    console.error('Could not synchronize queued offline staff submissions.', error);
+                });
+            }
             finishPendingSubmission().catch((error) => {
                 console.error('Could not finish the pending offline draft submission.', error);
             });
@@ -561,8 +700,11 @@
         window.addEventListener('online', () => {
             document.querySelectorAll('form[data-offline-draft]').forEach((form) => {
                 if (form.dataset.offlineDraftSaved === 'true') {
-                    setStatus(form, 'Back online. Your saved draft is ready; submit it when you are ready.', 'success', true);
+                    setStatus(form, 'Back online. Synchronizing saved offline submissions.', 'success', true);
                 }
+            });
+            flushPendingSubmissions().catch((error) => {
+                console.error('Could not synchronize queued offline staff submissions.', error);
             });
         });
         window.addEventListener('pageshow', () => {

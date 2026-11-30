@@ -37,30 +37,26 @@ class ShopController extends Controller
 
     private const PRODUCT_UPGRADE_TYPES = ['cpu', 'gpu', 'ram', 'storage'];
 
-    public function products(): View
+    public function products(Request $request): View
     {
+        $view = $request->query('view') === 'grid' ? 'grid' : 'list';
+        $filters = $this->productListingFilters($request);
+        $products = $view === 'grid'
+            ? $this->productListingQuery($request, false)->paginate(12)->withQueryString()
+            : null;
+
         return view('shop.products.index', [
-            'productCount' => InventoryPart::query()->count(),
+            'view' => $view,
+            'products' => $products,
+            'productCount' => $products?->total() ?? InventoryPart::query()->count(),
             'types' => InventoryPart::TYPES,
-            'filters' => [
-                'search' => '',
-                'type' => '',
-                'sale' => '',
-                'sort' => 'name',
-            ],
+            'filters' => $filters,
         ]);
     }
 
-    public function productsGrid(Request $request): View
+    public function productsGrid(Request $request): RedirectResponse
     {
-        $products = $this->productListingQuery($request, true)->paginate(12)->withQueryString();
-
-        return view('shop.products.grid', [
-            'products' => $products,
-            'productCount' => $products->total(),
-            'types' => InventoryPart::TYPES,
-            'filters' => $this->productListingFilters($request),
-        ]);
+        return redirect()->route('shop.products.index', [...$request->query(), 'view' => 'grid']);
     }
 
     public function publicProductsGrid(Request $request): View|RedirectResponse
@@ -832,7 +828,7 @@ class ShopController extends Controller
         ], fn (?string $value): bool => $value !== null && $value !== '');
 
         return redirect()
-            ->route($data['view'] === 'grid' ? 'shop.products.grid' : 'shop.products.index', $filters)
+            ->route('shop.products.index', [...$filters, 'view' => $data['view']])
             ->with('success', 'Stock quantity updated.');
     }
 
@@ -1096,17 +1092,12 @@ class ShopController extends Controller
 
     public function orders(): View
     {
-        return view('shop.orders.index');
+        return view('shop.orders.index', ['statuses' => ShopOrder::STATUSES]);
     }
 
-    public function orderStatusBoard(): View
+    public function orderStatusBoard(): RedirectResponse
     {
-        return view('shop.orders.status-board', ['statuses' => ShopOrder::STATUSES]);
-    }
-
-    public function orderStatusPreview(): View
-    {
-        return view('shop.orders.customer-preview');
+        return redirect()->route('shop.orders.index');
     }
 
     public function updateOrderTrackingNumber(Request $request, ShopOrder $order): RedirectResponse
@@ -1168,35 +1159,6 @@ class ShopController extends Controller
             ['status' => AllowedFilter::exact('status'), 'payment_status' => AllowedFilter::exact('payment_status')],
         ))
             ->addColumn('order', fn (ShopOrder $order): string => sprintf(
-                '<a class="fw-semibold" href="%s">%s</a>',
-                e(route('shop.orders.show', $order)),
-                e($order->order_number),
-            ))
-            ->editColumn('created_at', fn (ShopOrder $order): string => $order->created_at->format('M j, Y g:i A'))
-            ->editColumn('customer_name', fn (ShopOrder $order): string => $order->customer_name)
-            ->editColumn('total', fn (ShopOrder $order): string => 'RM '.number_format((float) $order->total, 2))
-            ->addColumn('status_label', fn (ShopOrder $order): string => sprintf(
-                '<span class="badge text-bg-%s">%s</span>',
-                $order->status === 'completed' ? 'success' : ($order->status === 'cancelled' ? 'secondary' : 'primary'),
-                e(ShopOrder::STATUSES[$order->status] ?? $order->status),
-            ))
-            ->addColumn('payment_label', fn (ShopOrder $order): string => sprintf(
-                '<span class="badge text-bg-%s">%s</span>',
-                $order->payment_status === 'paid' ? 'success' : ($order->payment_status === 'failed' ? 'danger' : 'warning'),
-                e(ucfirst($order->payment_status)),
-            ))
-            ->rawColumns(['order', 'status_label', 'payment_label'])
-            ->toJson();
-    }
-
-    public function orderStatusDatatable(Request $request)
-    {
-        return DataTables::eloquent(DataTableQueryBuilder::for(
-            ShopOrder::query()->select('shop_orders.*'),
-            $request,
-            ['status' => AllowedFilter::exact('status'), 'payment_status' => AllowedFilter::exact('payment_status')],
-        ))
-            ->addColumn('order', fn (ShopOrder $order): string => sprintf(
                 '<a class="fw-semibold" href="%s">%s</a><div class="small text-body-secondary">%s</div>',
                 e(route('shop.orders.show', $order)),
                 e($order->order_number),
@@ -1246,7 +1208,7 @@ class ShopController extends Controller
             );
         }
 
-        return redirect()->route('shop.orders.status-board')->with('success', 'Order status updated.');
+        return redirect()->route('shop.orders.index')->with('success', 'Order status updated.');
     }
 
     public function chipCallback(string $uuid, Request $request, ChipCollect $chip, WorkspaceNotifier $notifier): Response
