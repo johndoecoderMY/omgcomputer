@@ -623,6 +623,7 @@ class CustomerRepairTicketTest extends TestCase
             ->assertOk()
             ->assertSee('<title>Track a Repair | OMG Computer</title>', false)
             ->assertSee('name="ticket_number"', false)
+            ->assertSee('<label class="form-label fw-semibold mb-1" for="service-number">Service number</label>', false)
             ->assertDontSee('name="email"', false);
         $this->get(route('repairs.track.form', ['ticket_number' => $ticket->ticket_number]))
             ->assertOk()

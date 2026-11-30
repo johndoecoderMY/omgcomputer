@@ -30,13 +30,15 @@
 <style>
     .track-repair-page {
         background:
-            radial-gradient(circle at top left, rgba(255, 111, 66, 0.08), transparent 34%),
-            linear-gradient(180deg, #f7f9fc 0%, #eef5ff 100%);
+            radial-gradient(circle at top left, rgba(var(--falcon-primary-rgb), 0.1), transparent 34%),
+            linear-gradient(180deg, var(--falcon-body-bg) 0%, var(--falcon-tertiary-bg) 100%);
+        color: var(--falcon-body-color);
     }
 
     .track-repair-hero {
-        background: linear-gradient(135deg, rgba(255, 125, 72, 0.08), rgba(14, 92, 194, 0.08));
-        border: 1px solid rgba(17, 24, 39, 0.06);
+        background-color: var(--falcon-card-bg, var(--falcon-body-bg));
+        background-image: linear-gradient(135deg, rgba(var(--falcon-primary-rgb), 0.1), rgba(var(--falcon-secondary-rgb), 0.08));
+        border: 1px solid var(--falcon-border-color);
         overflow: hidden;
     }
 
@@ -47,8 +49,8 @@
     }
 
     .track-repair-form {
-        background: rgba(255, 255, 255, 0.9);
-        border: 1px solid rgba(15, 23, 42, 0.08);
+        background: var(--falcon-emphasis-bg, var(--falcon-body-bg));
+        border: 1px solid var(--falcon-border-color);
         border-radius: 1.1rem;
         padding: 1.1rem;
     }
@@ -56,13 +58,28 @@
     .track-repair-form .form-control {
         border-radius: 0.9rem;
         min-height: 52px;
-        border-color: rgba(148, 163, 184, 0.45);
+        border-color: var(--falcon-border-color);
+    }
+
+    .track-repair-form .form-control::placeholder {
+        color: var(--falcon-gray-700);
+        opacity: 1;
+    }
+
+    .track-repair-form .form-control:focus {
+        border-color: var(--falcon-primary);
+        box-shadow: var(--falcon-box-shadow-inset), 0 0 0 0.25rem rgba(var(--falcon-primary-rgb), 0.18);
     }
 
     .track-repair-form .btn-primary {
         min-height: 52px;
         border-radius: 0.9rem;
-        box-shadow: 0 10px 22px rgba(255, 111, 66, 0.22);
+        box-shadow: 0 10px 22px rgba(var(--falcon-primary-rgb), 0.22);
+    }
+
+    .track-repair-kicker {
+        background: rgba(var(--falcon-primary-rgb), 0.08);
+        border: 1px solid rgba(var(--falcon-primary-rgb), 0.18);
     }
 
     .repair-steps-grid {
@@ -72,11 +89,11 @@
     }
 
     .repair-step-card {
-        border: 1px solid rgba(15, 23, 42, 0.06);
+        border: 1px solid var(--falcon-border-color);
         border-radius: 1.4rem;
         overflow: hidden;
-        background: #fff;
-        box-shadow: 0 18px 35px rgba(15, 23, 42, 0.05);
+        background: var(--falcon-emphasis-bg, var(--falcon-body-bg));
+        box-shadow: var(--falcon-box-shadow);
     }
 
     .repair-step-card img {
@@ -97,8 +114,8 @@
         width: 2rem;
         height: 2rem;
         border-radius: 999px;
-        background: rgba(255, 111, 66, 0.12);
-        color: var(--falcon-primary, #ff4b0b);
+        background: rgba(var(--falcon-primary-rgb), 0.12);
+        color: var(--falcon-primary);
         font-weight: 700;
         font-size: 0.8rem;
         margin-bottom: 0.6rem;
@@ -117,10 +134,11 @@
     }
 
     .repair-status-panel {
-        border: 1px solid rgba(15, 23, 42, 0.08);
+        border: 1px solid var(--falcon-border-color);
         border-radius: 1.25rem;
-        background: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
-        box-shadow: 0 20px 40px rgba(15, 23, 42, 0.06);
+        background-color: var(--falcon-emphasis-bg, var(--falcon-body-bg));
+        background-image: linear-gradient(180deg, rgba(var(--falcon-primary-rgb), 0.05), rgba(var(--falcon-secondary-rgb), 0.04));
+        box-shadow: var(--falcon-box-shadow);
     }
 
     .repair-status-badge {
@@ -130,8 +148,8 @@
         padding: 0.6rem 0.9rem;
         border-radius: 999px;
         font-weight: 700;
-        background: rgba(22, 163, 74, 0.1);
-        color: #166534;
+        background: rgba(var(--falcon-success-rgb), 0.14);
+        color: var(--falcon-success-text-emphasis);
     }
 
     .repair-status-badge::before {
@@ -157,7 +175,7 @@
         height: 0.7rem;
         border-radius: 50%;
         background: var(--falcon-primary, #ff4b0b);
-        box-shadow: 0 0 0 6px rgba(255, 111, 66, 0.12);
+        box-shadow: 0 0 0 6px rgba(var(--falcon-primary-rgb), 0.12);
     }
 
     .repair-timeline li + li {
@@ -171,7 +189,7 @@
         top: 1rem;
         bottom: -1.15rem;
         width: 2px;
-        background: rgba(148, 163, 184, 0.35);
+        background: var(--falcon-border-color);
     }
 
     .public-repair-step-photo {
@@ -179,7 +197,7 @@
         width: 100%;
         height: clamp(14rem, 55vw, 28rem);
         object-fit: contain;
-        background: #f1f5f9;
+        background: var(--falcon-tertiary-bg);
     }
 
     .public-repair-step-photo-link {
@@ -198,7 +216,7 @@
     }
 </style>
 
-<section class="track-repair-page py-7 py-lg-9 min-vh-100">
+<section class="track-repair-page py-4 py-lg-6 min-vh-100">
     <div class="container">
         <div class="row justify-content-center">
             <div class="col-xl-10">
@@ -206,7 +224,7 @@
                     <div class="row g-0 align-items-center">
                         <div class="col-lg-7">
                             <div class="p-4 p-md-5">
-                                <span class="d-inline-flex align-items-center px-3 py-2 rounded-pill text-primary fw-bold text-uppercase fs-10 mb-3" style="background: rgba(255,111,66,0.08); border: 1px solid rgba(255,111,66,0.15);">
+                                <span class="track-repair-kicker d-inline-flex align-items-center px-3 py-2 rounded-pill text-primary fw-bold text-uppercase fs-10 mb-3">
                                     <span class="bi bi-search me-2" aria-hidden="true"></span>{{ __('Guest repair tracking') }}
                                 </span>
                                 <h1 class="h2 fw-bold text-1000 mb-3">{{ __('Track your repair') }}</h1>
@@ -220,13 +238,13 @@
 
                                 <form class="track-repair-form row g-2 align-items-center mb-0" method="POST" action="{{ route('repairs.track') }}" aria-label="{{ __('Repair tracking lookup') }}">
                                     @csrf
-                                    <div class="col-md-8">
-                                        <label class="visually-hidden" for="service-number">{{ __('Service number') }}</label>
+                                    <div class="col-md-7">
+                                        <label class="form-label fw-semibold mb-1" for="service-number">{{ __('Service number') }}</label>
                                         <input class="form-control" id="service-number" name="ticket_number" type="text"
-                                            value="{{ old('ticket_number', $ticketNumber ?? '') }}" placeholder="{{ __('Enter your service number') }}" autocomplete="off" required>
+                                            value="{{ old('ticket_number', $ticketNumber ?? '') }}" autocomplete="off" required>
                                     </div>
-                                    <div class="col-md-4">
-                                        <button class="btn btn-primary w-100" type="submit">{{ __('Track repair') }}</button>
+                                    <div class="col-md-5">
+                                        <button class="btn btn-primary w-100 text-nowrap" type="submit">{{ __('Track repair') }}</button>
                                     </div>
                                 </form>
                             </div>
