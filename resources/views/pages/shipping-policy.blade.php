@@ -1,6 +1,7 @@
 @extends('layouts.guest')
 
 @section('title', 'Shipping Policy')
+@section('meta_description', 'Review delivery, shipping, collection, and order fulfilment details for purchases from the OMG Computer online shop.')
 
 @section('content')
     @include('pages.partials.hero', [

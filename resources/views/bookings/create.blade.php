@@ -1,6 +1,7 @@
 @extends($authenticatedBooking ? 'layouts.app' : 'layouts.guest')
 
 @section('title', __('Book an appointment'))
+@section('meta_description', __('Book a computer repair service or FYP consultation with OMG Computer in Kampar, Perak.'))
 
 @push('styles')
     <link rel="stylesheet" href="{{ asset('vendors/leaflet/leaflet.css') }}">

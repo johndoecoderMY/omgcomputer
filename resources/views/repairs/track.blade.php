@@ -1,6 +1,7 @@
 @extends('layouts.guest')
 
 @section('title', __('Track a Repair'))
+@section('meta_description', __('Check repair progress with your OMG Computer service number and get help with your repair.'))
 
 @section('content')
 @php

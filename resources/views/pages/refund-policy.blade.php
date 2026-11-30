@@ -1,6 +1,7 @@
 @extends('layouts.guest')
 
 @section('title', 'Refund Policy')
+@section('meta_description', 'Review refund and cancellation information for OMG Computer repairs, bookings, online shop orders, and payments.')
 
 @section('content')
     @include('pages.partials.hero', [

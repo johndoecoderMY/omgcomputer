@@ -32,6 +32,8 @@ class PublicContactTest extends TestCase
         $this->assertStringContainsString("User-agent: *\nAllow: /\n", str_replace("\r\n", "\n", $robots));
         $this->assertStringNotContainsString("Disallow: /\n", str_replace("\r\n", "\n", $robots));
         $this->assertStringContainsString('Disallow: /admin/', $robots);
+        $this->assertStringContainsString('Disallow: /track-repair/', $robots);
+        $this->assertStringNotContainsString('Disallow: /track-repair'."\n", str_replace("\r\n", "\n", $robots));
         $this->assertStringContainsString('Sitemap: https://omgcomputer.my/sitemap.xml', $robots);
     }
 

@@ -1,6 +1,7 @@
 @extends('layouts.guest')
 
 @section('title', 'Privacy Policy')
+@section('meta_description', 'Read how OMG Computer collects, uses, and protects information when you browse, contact us, book a service, or place an order.')
 
 @section('content')
     @include('pages.partials.hero', [

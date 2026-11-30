@@ -1,6 +1,7 @@
 @extends('layouts.guest')
 
 @section('title', 'Data Deletion Instructions')
+@section('meta_description', 'Learn how to disconnect Facebook data and request deletion of personal information associated with OMG Computer apps.')
 
 @section('content')
     @include('pages.partials.hero', [

@@ -1,6 +1,7 @@
 @extends('layouts.guest')
 
 @section('title', 'Terms & Conditions')
+@section('meta_description', 'Read the terms for using the OMG Computer website, requesting services, and placing online shop orders.')
 @if (request()->routeIs('terms'))
     @section('meta_robots', 'index,follow')
 @endif

@@ -53,7 +53,8 @@ class PublicSitemapTest extends TestCase
             ->assertSee('<loc>'.route('shop.public').'</loc>', false)
             ->assertSee('<loc>'.route('website-previews.index').'</loc>', false)
             ->assertSee('<loc>'.route('data-deletion.instructions').'</loc>', false)
-            ->assertSee('<loc>'.route('toc').'</loc>', false)
+            ->assertSee('<loc>'.route('terms').'</loc>', false)
+            ->assertDontSee('<loc>'.route('toc').'</loc>', false)
             ->assertSee(route('website-previews.concepts.show', 'landing-page'), false)
             ->assertSee(route('shop.public.products.show', $availableProduct), false)
             ->assertDontSee(route('shop.public.products.show', $hiddenProduct), false)
@@ -73,5 +74,74 @@ class PublicSitemapTest extends TestCase
             ->assertOk()
             ->assertSee(route('website-previews.concepts.show', 'landing-page'), false)
             ->assertDontSee(route('website-previews.concepts.show', 'dashboard'), false);
+    }
+
+    public function test_indexable_sitemap_pages_have_self_canonicals_and_unique_descriptions(): void
+    {
+        Storage::fake('public');
+        $this->seed(WebsitePreviewSeeder::class);
+        config(['services.shop.maintenance' => false]);
+
+        $product = InventoryPart::query()->create([
+            'name' => 'SEO product',
+            'sku' => 'PUBLIC-SEO-TAGS',
+            'type' => 'other',
+            'selling_price' => 10,
+            'stock_quantity' => 1,
+            'is_for_sale' => true,
+        ]);
+        $urls = [
+            url('/'),
+            route('about'),
+            route('bookings.create'),
+            route('repairs.track.form'),
+            route('shop.public'),
+            route('website-previews.index'),
+            route('data-deletion.instructions'),
+            route('privacy'),
+            route('refund-policy'),
+            route('shipping-policy'),
+            route('terms'),
+            route('website-previews.concepts.show', 'landing-page'),
+            route('shop.public.products.show', $product),
+        ];
+        $descriptions = [];
+        $titles = [];
+
+        foreach ($urls as $url) {
+            $response = $this->get($url)
+                ->assertOk()
+                ->assertSee('<meta name="robots" content="index,follow">', false)
+                ->assertSee('<link rel="canonical" href="'.$url.'">', false)
+                ->assertSee('<meta property="og:url" content="'.$url.'">', false);
+
+            $this->assertMatchesRegularExpression('/<title>[^<]+<\\/title>/', $response->getContent());
+            $this->assertMatchesRegularExpression('/<meta name="description" content="[^"]+">/', $response->getContent());
+            preg_match('/<title>([^<]+)<\\/title>/', $response->getContent(), $titleMatches);
+            preg_match('/<meta name="description" content="([^"]+)">/', $response->getContent(), $matches);
+            $titles[] = $titleMatches[1];
+            $descriptions[] = $matches[1];
+        }
+
+        $this->assertCount(count($urls), array_unique($titles));
+        $this->assertCount(count($urls), array_unique($descriptions));
+        $this->get(route('toc'))->assertRedirect(route('terms'));
+    }
+
+    public function test_sitemap_excludes_pages_marked_noindex_when_global_indexing_is_disabled(): void
+    {
+        Storage::fake('public');
+        $this->seed(WebsitePreviewSeeder::class);
+        config(['seo.indexing_enabled' => false]);
+
+        $this->get(route('sitemap'))
+            ->assertOk()
+            ->assertSee('<loc>'.url('/').'</loc>', false)
+            ->assertSee('<loc>'.route('terms').'</loc>', false)
+            ->assertSee('<loc>'.route('website-previews.concepts.show', 'landing-page').'</loc>', false)
+            ->assertDontSee('<loc>'.route('about').'</loc>', false)
+            ->assertDontSee('<loc>'.route('repairs.track.form').'</loc>', false)
+            ->assertDontSee('<loc>'.route('shop.public').'</loc>', false)
+            ->assertDontSee('<loc>'.route('website-previews.concepts.show', 'dashboard').'</loc>', false);
     }
 }

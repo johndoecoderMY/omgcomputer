@@ -8,6 +8,6 @@ Disallow: /profile
 Disallow: /shop/cart
 Disallow: /shop/checkout
 Disallow: /shop/orders
-Disallow: /track-repair
+Disallow: /track-repair/
 
 Sitemap: https://omgcomputer.my/sitemap.xml

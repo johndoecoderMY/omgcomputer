@@ -103,18 +103,23 @@ Route::post('/track-repair', [RepairTicketController::class, 'track'])
 Route::get('/sitemap.xml', function () {
     $urls = collect([
         ['loc' => url('/')],
-        ['loc' => route('about')],
-        ['loc' => route('bookings.create')],
-        ['loc' => route('repairs.track.form')],
-        ['loc' => route('shop.public')],
-        ['loc' => route('website-previews.index')],
-        ['loc' => route('data-deletion.instructions')],
-        ['loc' => route('privacy')],
-        ['loc' => route('refund-policy')],
-        ['loc' => route('shipping-policy')],
-        ['loc' => route('toc')],
         ['loc' => route('terms')],
     ]);
+
+    $indexingEnabled = config('seo.indexing_enabled');
+    if ($indexingEnabled) {
+        $urls = $urls->merge([
+            ['loc' => route('about')],
+            ['loc' => route('bookings.create')],
+            ['loc' => route('repairs.track.form')],
+            ['loc' => route('shop.public')],
+            ['loc' => route('website-previews.index')],
+            ['loc' => route('data-deletion.instructions')],
+            ['loc' => route('privacy')],
+            ['loc' => route('refund-policy')],
+            ['loc' => route('shipping-policy')],
+        ]);
+    }
 
     $concepts = config('website-preview-concepts', []);
     $publishedConceptTitles = WebsitePreview::query()
@@ -124,20 +129,23 @@ Route::get('/sitemap.xml', function () {
         ->all();
 
     foreach ($concepts as $slug => $concept) {
-        if (in_array($concept['title'], $publishedConceptTitles, true)) {
+        if (in_array($concept['title'], $publishedConceptTitles, true)
+            && ($indexingEnabled || $slug === 'landing-page')) {
             $urls->push(['loc' => route('website-previews.concepts.show', $slug)]);
         }
     }
 
-    InventoryPart::query()
-        ->where('is_for_sale', true)
-        ->where('stock_quantity', '>', 0)
-        ->orderBy('id')
-        ->get(['id', 'updated_at'])
-        ->each(fn (InventoryPart $product) => $urls->push([
-            'loc' => route('shop.public.products.show', $product),
-            'lastmod' => $product->updated_at,
-        ]));
+    if ($indexingEnabled) {
+        InventoryPart::query()
+            ->where('is_for_sale', true)
+            ->where('stock_quantity', '>', 0)
+            ->orderBy('id')
+            ->get(['id', 'updated_at'])
+            ->each(fn (InventoryPart $product) => $urls->push([
+                'loc' => route('shop.public.products.show', $product),
+                'lastmod' => $product->updated_at,
+            ]));
+    }
 
     return response()->view('sitemap', ['urls' => $urls], 200, [
         'Content-Type' => 'application/xml; charset=UTF-8',
@@ -159,7 +167,7 @@ Route::get('/data-deletion/status/{confirmationCode}', [MetaDataDeletionControll
     ->where('confirmationCode', '[A-Za-z0-9]{48}')
     ->middleware(SetPublicLocale::class)
     ->name('data-deletion.status');
-Route::view('/toc', 'pages.toc')->middleware(SetPublicLocale::class)->name('toc');
+Route::redirect('/toc', '/terms')->middleware(SetPublicLocale::class)->name('toc');
 Route::view('/terms', 'pages.toc')->middleware(SetPublicLocale::class)->name('terms');
 Route::redirect('/faq', '/#faq')->name('faq');
 Route::redirect('/qna', '/#faq')->name('qna');
