@@ -1,5 +1,5 @@
 @if ($paginator->hasPages())
-    <nav class="d-flex flex-column align-items-center gap-2" aria-label="Product pagination">
+    <nav class="d-flex flex-column align-items-center gap-2" aria-label="{{ $paginationLabel ?? 'Product pagination' }}">
         <div class="d-flex flex-wrap justify-content-center align-items-center gap-1">
             @if ($paginator->onFirstPage())
                 <span class="btn btn-falcon-default btn-sm disabled" aria-disabled="true">
@@ -38,6 +38,6 @@
             @endif
         </div>
 
-        <p class="small text-body-secondary mb-0">Showing {{ $paginator->firstItem() ?? 0 }} to {{ $paginator->lastItem() ?? 0 }} of {{ number_format($paginator->total()) }} results</p>
+        <p class="small text-body-secondary mb-0">Showing {{ $paginator->firstItem() ?? 0 }} to {{ $paginator->lastItem() ?? 0 }} of {{ number_format($paginator->total()) }} {{ $resultLabel ?? 'results' }}</p>
     </nav>
 @endif

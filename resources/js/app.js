@@ -534,34 +534,33 @@ if (userId) {
                 throw new Error('The unread notification count was not returned.');
             }
 
-            const count = document.getElementById('unread-notifications-count');
-            const notificationLink = document.getElementById('navbarDropdownNotification');
-            if (count) {
+            document.querySelectorAll('[data-unread-notifications-count]').forEach((count) => {
                 count.textContent = result.unread_count > 99 ? '99+' : String(result.unread_count);
                 count.setAttribute('aria-label', `${result.unread_count} unread notifications`);
                 count.classList.toggle('d-none', result.unread_count === 0);
-            }
-            const unreadSummary = document.getElementById('navbar-notifications-unread-summary');
-            if (unreadSummary) {
+            });
+            document.querySelectorAll('[data-notification-unread-summary]').forEach((unreadSummary) => {
                 unreadSummary.textContent = `${result.unread_count} unread`;
-            }
-            if (notificationLink) {
+            });
+            document.querySelectorAll('[data-notification-trigger]').forEach((notificationLink) => {
                 notificationLink.setAttribute('aria-label', `Notifications, ${result.unread_count} unread`);
-            }
+            });
 
             document.querySelectorAll('.notification-unread').forEach((notification) => {
                 notification.classList.remove('notification-unread');
             });
             document.querySelectorAll('[data-notification-new-title]').forEach((title) => title.remove());
 
-            const notificationGroup = document.querySelector('#navbar-notifications-list .list-group');
-            const firstItem = notificationGroup?.querySelector('[data-notification-item]');
-            if (notificationGroup && firstItem && !notificationGroup.querySelector('.list-group-title')) {
-                const earlierTitle = document.createElement('div');
-                earlierTitle.className = 'list-group-title border-bottom px-3 py-2';
-                earlierTitle.textContent = 'EARLIER';
-                notificationGroup.insertBefore(earlierTitle, firstItem);
-            }
+            document.querySelectorAll('#navbar-notifications-list, #navbar-notifications-dropdown-list').forEach((list) => {
+                const notificationGroup = list.querySelector('.list-group');
+                const firstItem = notificationGroup?.querySelector('[data-notification-item]');
+                if (notificationGroup && firstItem && !notificationGroup.querySelector('.list-group-title')) {
+                    const earlierTitle = document.createElement('div');
+                    earlierTitle.className = 'list-group-title border-bottom px-3 py-2';
+                    earlierTitle.textContent = 'EARLIER';
+                    notificationGroup.insertBefore(earlierTitle, firstItem);
+                }
+            });
 
             document.querySelectorAll('[data-notification-read-all] button[type="submit"]').forEach((submitButton) => {
                 submitButton.disabled = result.unread_count === 0;
@@ -807,7 +806,7 @@ if (userId && beamsInstanceId && beamsAuthUrl) {
 }
 
 const shownNotificationIds = new Set(
-    Array.from(document.querySelectorAll('#navbar-notifications-list [data-notification-id]'))
+    Array.from(document.querySelectorAll('#navbar-notifications-list [data-notification-id], #navbar-notifications-dropdown-list [data-notification-id]'))
         .map((item) => item.dataset.notificationId)
         .filter((id) => Boolean(id)),
 );
@@ -824,45 +823,30 @@ const addAppNotificationToMenu = (notification) => {
     shownNotificationIds.add(id);
     void playNotificationSoundOnce(notification.id);
 
-    const list = document.getElementById('navbar-notifications-list');
-    const count = document.getElementById('unread-notifications-count');
+    const lists = Array.from(document.querySelectorAll('#navbar-notifications-list, #navbar-notifications-dropdown-list'));
+    const count = document.querySelector('[data-unread-notifications-count]');
     if (count) {
         const unreadCount = Number.parseInt(count.textContent, 10) || 0;
         const nextUnreadCount = unreadCount + 1;
-        count.textContent = nextUnreadCount > 99 ? '99+' : String(nextUnreadCount);
-        count.setAttribute('aria-label', `${nextUnreadCount} unread notifications`);
-        count.classList.remove('d-none');
-        const unreadSummary = document.getElementById('navbar-notifications-unread-summary');
-        if (unreadSummary) {
+        document.querySelectorAll('[data-unread-notifications-count]').forEach((notificationCount) => {
+            notificationCount.textContent = nextUnreadCount > 99 ? '99+' : String(nextUnreadCount);
+            notificationCount.setAttribute('aria-label', `${nextUnreadCount} unread notifications`);
+            notificationCount.classList.remove('d-none');
+        });
+        document.querySelectorAll('[data-notification-unread-summary]').forEach((unreadSummary) => {
             unreadSummary.textContent = `${nextUnreadCount} unread`;
-        }
-        const notificationLink = document.getElementById('navbarDropdownNotification');
-        notificationLink?.setAttribute('aria-label', `Notifications, ${nextUnreadCount} unread`);
+        });
+        document.querySelectorAll('[data-notification-trigger]').forEach((notificationLink) => {
+            notificationLink.setAttribute('aria-label', `Notifications, ${nextUnreadCount} unread`);
+        });
     }
 
     document.querySelectorAll('[data-notification-read-all] button[type="submit"]').forEach((button) => {
         button.disabled = false;
     });
 
-    if (!list) {
+    if (!lists.length) {
         return;
-    }
-
-    document.getElementById('navbar-notifications-empty')?.remove();
-
-    let group = list.querySelector('.list-group');
-    if (!group) {
-        group = document.createElement('div');
-        group.className = 'list-group list-group-flush fw-normal fs-10';
-        list.append(group);
-    }
-
-    if (!group.querySelector('[data-notification-new-title]')) {
-        const title = document.createElement('div');
-        title.className = 'list-group-title border-bottom px-3 py-2';
-        title.dataset.notificationNewTitle = '';
-        title.textContent = 'NEW';
-        group.prepend(title);
     }
 
     const wrapper = document.createElement('div');
@@ -908,9 +892,27 @@ const addAppNotificationToMenu = (notification) => {
 
     item.append(avatar, body);
     wrapper.append(item);
-    group.insertBefore(wrapper, group.children[1] || null);
-    group.querySelectorAll('[data-notification-item]').forEach((entry, index) => {
-        if (index > 5) entry.remove();
+    lists.forEach((list) => {
+        list.querySelector('[data-notifications-empty]')?.remove();
+        let group = list.querySelector('.list-group');
+        if (!group) {
+            group = document.createElement('div');
+            group.className = 'list-group list-group-flush fw-normal fs-10';
+            list.append(group);
+        }
+
+        if (!group.querySelector('[data-notification-new-title]')) {
+            const title = document.createElement('div');
+            title.className = 'list-group-title border-bottom px-3 py-2';
+            title.dataset.notificationNewTitle = '';
+            title.textContent = 'NEW';
+            group.prepend(title);
+        }
+
+        group.insertBefore(wrapper.cloneNode(true), group.children[1] || null);
+        group.querySelectorAll('[data-notification-item]').forEach((entry, index) => {
+            if (index > 5) entry.remove();
+        });
     });
 };
 

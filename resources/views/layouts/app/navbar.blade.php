@@ -18,38 +18,41 @@
         </div>
     </a>
     <ul class="navbar-nav navbar-nav-icons ms-auto flex-row align-items-center">
-        <li class="nav-item ps-2 pe-0 px-2">
-            <div class="dropdown theme-control-dropdown"><a
-                    class="nav-link d-flex align-items-center dropdown-toggle fs-9 pe-1 py-0"
-                    href="navbar-vertical.html#" role="button" id="themeSwitchDropdown" data-bs-toggle="dropdown"
-                    aria-haspopup="true" aria-expanded="false"><span class="bi bi-sun fs-7"
-                        data-theme-dropdown-toggle-icon="light"></span><span
-                        class="bi bi-moon fs-7 d-none"
-                        data-theme-dropdown-toggle-icon="dark"></span><span class="bi bi-circle-half fs-7 d-none"
-                        data-theme-dropdown-toggle-icon="auto"></span></a>
-                <div class="dropdown-menu dropdown-menu-end dropdown-caret border py-0 mt-3"
-                    aria-labelledby="themeSwitchDropdown">
-                    <div class="bg-white dark__bg-1000 rounded-2 py-2"><button
-                            class="dropdown-item d-flex align-items-center gap-2" type="button" value="light"
-                            data-theme-control="theme"><span class="bi bi-sun"></span>Light<span
-                                class="bi bi-check dropdown-check-icon ms-auto text-600"></span></button>
-                        <button class="dropdown-item d-flex align-items-center gap-2" type="button" value="dark"
-                            data-theme-control="theme"><span class="bi bi-moon"></span>Dark<span
-                                class="bi bi-check dropdown-check-icon ms-auto text-600"></span></button>
-                        <button class="dropdown-item d-flex align-items-center gap-2" type="button" value="auto"
-                            data-theme-control="theme"><span class="bi bi-circle-half"></span>Auto<span
-                                class="bi bi-check dropdown-check-icon ms-auto text-600"></span></button>
-                    </div>
-                </div>
-            </div>
+        <li class="nav-item d-flex align-items-center px-2">
+            <button class="nav-link border-0 bg-transparent px-0" type="button" aria-label="{{ __('Settings') }}"
+                data-bs-toggle="modal" data-bs-target="#guestSettingsModal" data-navbar-settings-button>
+                <span class="bi bi-gear" style="font-size: 20px;" aria-hidden="true"></span>
+            </button>
         </li>
 
         @if (auth()->user()->hasRole('customer'))
             @php
-                $cartItemCount = collect(session('shop_cart', []))->sum();
+                $cartSessionItems = collect(session('shop_cart', []));
+                $cartItemCount = $cartSessionItems->sum();
+                $cartPreviewIds = array_reverse(array_slice($cartSessionItems->keys()->all(), -3));
+                $cartPreviewProducts = $cartPreviewIds === []
+                    ? collect()
+                    : \App\Models\InventoryPart::query()->whereIn('id', $cartPreviewIds)->get()->keyBy('id');
+                $cartPreviewItems = collect($cartPreviewIds)->map(function ($productId) use ($cartPreviewProducts, $cartSessionItems) {
+                    $product = $cartPreviewProducts->get($productId);
+                    if (! $product) {
+                        return null;
+                    }
+                    $quantity = (int) $cartSessionItems->get($productId, 0);
+                    $unitPrice = (float) $product->selling_price;
+
+                    return [
+                        'id' => $product->id,
+                        'name' => $product->name,
+                        'quantity' => $quantity,
+                        'unitPrice' => $unitPrice,
+                        'lineTotal' => $unitPrice * $quantity,
+                        'url' => route('shop.panel.products.show', $product),
+                    ];
+                })->filter()->values();
             @endphp
-            @if (!config('services.shop.maintenance', false) && request()->routeIs('shop.panel', 'shop.panel.*'))
-                <li class="nav-item dropdown d-flex align-items-center px-2">
+            @if (!config('services.shop.maintenance', false))
+                <li class="nav-item dropdown d-none d-md-flex align-items-center px-2">
                     <a class="nav-link px-0 {{ $cartItemCount > 0 ? 'notification-indicator notification-indicator-primary notification-indicator-fill' : '' }}"
                         href="{{ route('shop.cart') }}" id="navbarDropdownCart" role="button"
                         data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false"
@@ -72,19 +75,7 @@
                             </div>
                             <div class="scrollbar-overlay notification-list" style="max-height: 19rem;">
                                 <div class="list-group list-group-flush fw-normal" data-cart-preview-list>
-                                    @forelse ($cartPreviewItems as $item)
-                                        <a class="list-group-item list-group-item-action d-flex align-items-center gap-2 py-2"
-                                            href="{{ $item['url'] }}" data-cart-preview-item="{{ $item['id'] }}">
-                                            <span class="text-primary" aria-hidden="true"><i class="bi bi-box-seam"></i></span>
-                                            <span class="flex-grow-1 text-truncate">
-                                                <span class="d-block fw-semibold text-truncate">{{ $item['name'] }}</span>
-                                                <span class="small text-body-secondary">{{ $item['quantity'] }} × RM {{ number_format($item['unitPrice'], 2) }}</span>
-                                            </span>
-                                            <span class="small fw-semibold text-nowrap">RM {{ number_format($item['lineTotal'], 2) }}</span>
-                                        </a>
-                                    @empty
-                                        <p class="small text-body-secondary text-center py-4 mb-0" data-cart-preview-empty>Your cart is empty.</p>
-                                    @endforelse
+                                    @include('layouts.app._cart-preview-items')
                                 </div>
                             </div>
                             <div class="card-footer text-center">
@@ -93,10 +84,25 @@
                         </div>
                     </div>
                 </li>
+                <li class="nav-item d-md-none d-flex align-items-center px-2">
+                    <button class="nav-link position-relative px-0 {{ $cartItemCount > 0 ? 'notification-indicator notification-indicator-primary notification-indicator-fill' : '' }}"
+                        type="button" id="navbarMobileCartButton" data-bs-toggle="modal"
+                        data-bs-target="#navbarMobileCartModal"
+                        aria-label="Shopping cart, {{ $cartItemCount }} {{ \Illuminate\Support\Str::plural('item', $cartItemCount) }}"
+                        data-shop-cart-button>
+                        <span class="bi bi-cart3" style="font-size: 22px;" aria-hidden="true"></span>
+                        <span class="notification-indicator-number bg-primary rounded-pill {{ $cartItemCount > 0 ? '' : 'd-none' }}"
+                            style="width: auto; min-width: 1rem; padding: 0 .15rem;" aria-live="polite" data-cart-count>
+                            {{ $cartItemCount > 99 ? '99+' : $cartItemCount }}
+                        </span>
+                    </button>
+                </li>
             @endif
         @endif
 
-        <li class="nav-item dropdown">
+        @include('notifications._panel-button')
+
+        <li class="nav-item dropdown d-none d-md-block">
             <a class="nav-link pe-0 ps-2" href="{{ route('profile.edit') }}" id="navbarDropdownUser" role="button"
                 data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false"
                 aria-label="Open account menu for {{ auth()->user()->name }}">
@@ -112,59 +118,76 @@
             </a>
             <div class="dropdown-menu dropdown-caret dropdown-menu-end py-0"
                 aria-labelledby="navbarDropdownUser">
-                <div class="bg-white dark__bg-1000 rounded-2 py-2">
-                    <div class="px-3 py-2">
-                        <div class="fw-semibold text-body">{{ auth()->user()->name }}</div>
-                        <div class="small text-body-secondary text-break">{{ auth()->user()->email }}</div>
-                    </div>
-                    @include('notifications._navbar')
-                    <div class="dropdown-divider"></div>
-                    @if (auth()->user()->hasRole('customer'))
-                        <a class="dropdown-item" href="{{ route('shop.tracking') }}">
-                            <span class="bi bi-geo-alt me-2 text-body-secondary" aria-hidden="true"></span>Track parcel
-                        </a>
-                        <a class="dropdown-item" href="{{ route('shop.my-orders.index') }}">
-                            <span class="bi bi-receipt me-2 text-body-secondary" aria-hidden="true"></span>My orders
-                        </a>
-                        @if (!config('services.shop.maintenance', false))
-                            <a class="dropdown-item" href="{{ route('shop.cart') }}" aria-label="Shopping cart, {{ $cartItemCount }} {{ \Illuminate\Support\Str::plural('item', $cartItemCount) }}">
-                                <span class="bi bi-cart3 me-2 text-body-secondary" aria-hidden="true"></span>Cart
-                                <span class="notification-indicator-number {{ $cartItemCount > 0 ? '' : 'd-none' }}" style="position: static; width: auto; height: auto; min-width: 1.5rem; padding: 0.15rem 0.45rem; color: var(--falcon-white); background: var(--falcon-primary); border-radius: 1rem; top: auto; right: auto;" data-cart-count>{{ $cartItemCount > 99 ? '99+' : $cartItemCount }}</span>
-                            </a>
-                        @endif
-                        <div class="dropdown-divider"></div>
-                    @else
-                        <a class="dropdown-item" href="{{ route('email.inbox') }}">
-                            <span class="bi bi-envelope me-2 text-body-secondary" aria-hidden="true"></span>Email inbox
-                        </a>
-                        @if (auth()->user()->hasRole('admin') || auth()->user()->can('projects.calendar.manage'))
-                            <a class="dropdown-item" href="{{ route('calendar') }}">
-                                <span class="bi bi-calendar3 me-2 text-body-secondary" aria-hidden="true"></span>Calendar
-                            </a>
-                        @endif
-                        <a class="dropdown-item" href="{{ route('tasks.index') }}">
-                            <span class="bi bi-list-task me-2 text-body-secondary" aria-hidden="true"></span>Tasks
-                        </a>
-                        @if (auth()->user()->hasAnyRole(['admin', 'member']))
-                            <button class="dropdown-item" type="button" data-staff-pwa-install>
-                                <span class="bi bi-download me-2 text-body-secondary" aria-hidden="true"></span>Install staff app
-                            </button>
-                        @endif
-                        <div class="dropdown-divider"></div>
-                    @endif
-                    <a class="dropdown-item" href="{{ route('profile.edit') }}">
-                        <span class="bi bi-person me-2 text-body-secondary" aria-hidden="true"></span>Profile and account
-                    </a>
-                    <form method="POST" action="{{ route('logout') }}">
-                        @csrf
-                        <button class="dropdown-item" type="submit">
-                            <span class="bi bi-box-arrow-right me-2" aria-hidden="true"></span>Log out
-                        </button>
-                    </form>
-                </div>
+                @include('layouts.app._account-menu')
             </div>
+        </li>
+        <li class="nav-item d-md-none">
+            <button class="nav-link pe-0 ps-2" type="button" id="navbarMobileAccountButton"
+                data-bs-toggle="modal" data-bs-target="#navbarMobileAccountModal"
+                aria-label="Open account menu for {{ auth()->user()->name }}">
+                <div class="avatar avatar-xl">
+                    @if (auth()->user()?->profile_photo_url)
+                        <img class="rounded-circle" src="{{ auth()->user()->profile_photo_url }}" alt="{{ auth()->user()->name }} profile photo">
+                    @else
+                        <div class="avatar-name rounded-circle bg-primary-subtle text-primary">
+                            <span>{{ str(auth()->user()?->name ?? 'U')->substr(0, 1)->upper() }}</span>
+                        </div>
+                    @endif
+                </div>
+            </button>
         </li>
     </ul>
 </nav>
 
+@if (auth()->user()->hasRole('customer') && !config('services.shop.maintenance', false))
+    <div class="modal fade cart-preview-modal" id="navbarMobileCartModal" tabindex="-1"
+        aria-labelledby="navbarMobileCartModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header d-flex align-items-center gap-3">
+                    <span class="d-grid flex-shrink-0 rounded-circle bg-primary-subtle text-primary" style="width: 2.5rem; height: 2.5rem; place-items: center;">
+                        <span class="bi bi-cart3 fs-5" aria-hidden="true"></span>
+                    </span>
+                    <div class="flex-grow-1">
+                        <h2 class="modal-title fs-5 mb-0" id="navbarMobileCartModalLabel">Shopping cart</h2>
+                        <span class="small text-body-secondary" data-cart-item-summary>
+                            {{ $cartItemCount }} {{ \Illuminate\Support\Str::plural('item', $cartItemCount) }}
+                        </span>
+                    </div>
+                    <button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="list-group" data-cart-preview-list>
+                        @include('layouts.app._cart-preview-items')
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <a class="btn btn-primary" href="{{ route('shop.cart') }}">View full cart</a>
+                </div>
+            </div>
+        </div>
+    </div>
+    @include('layouts._cart-preview-modal-styles')
+@endif
+
+<div class="modal fade account-menu-modal" id="navbarMobileAccountModal" tabindex="-1"
+    aria-labelledby="navbarMobileAccountModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-sm">
+        <div class="modal-content">
+            <div class="modal-header d-flex align-items-center gap-3">
+                <span class="d-grid flex-shrink-0 rounded-circle bg-primary-subtle text-primary" style="width: 2.5rem; height: 2.5rem; place-items: center;">
+                    <span class="bi bi-person-circle fs-5" aria-hidden="true"></span>
+                </span>
+                <h2 class="modal-title fs-5 mb-0" id="navbarMobileAccountModalLabel">Account</h2>
+                <button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                @include('layouts.app._account-menu')
+            </div>
+        </div>
+    </div>
+</div>
+
+@include('layouts._account-menu-modal-styles')
+@include('layouts.guest.settings-modal')
 @include('notifications._modal')

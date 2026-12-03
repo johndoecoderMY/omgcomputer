@@ -258,7 +258,7 @@
                             <div class="row align-items-center g-4 g-lg-5">
                                 <div class="col-lg-7">
                                     <span class="text-primary fw-bold text-uppercase fs-10">{{ __('Company details') }}</span>
-                                    <h2 class="h4 text-1000 mt-2 mb-2">{{ $companyProfile->legal_name ?: 'OMG Computer' }}</h2>
+                                    <h2 class="h4 text-1000 mt-2 mb-2">OMG Empire</h2>
                                     <p class="text-700 mb-3">{{ __('OMG Computer is owned by OMG Empire.') }}</p>
                                     @if ($companyProfile->ssm_registration_number)
                                         <div class="d-inline-flex align-items-center gap-2 rounded-pill bg-body-tertiary px-3 py-2">

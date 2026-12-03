@@ -17,7 +17,13 @@ class AuthenticationTest extends TestCase
         $response->assertStatus(200)
             ->assertSee('id="password"', false)
             ->assertSee('data-password-toggle', false)
-            ->assertSee('bi-eye', false);
+            ->assertSee('bi-eye', false)
+            ->assertSee('data-auth-settings-button', false)
+            ->assertSee('data-bs-target="#guestSettingsModal"', false)
+            ->assertSee('id="guestSettingsModal"', false)
+            ->assertSee('data-theme-control="theme"', false)
+            ->assertSee('value="ms"', false)
+            ->assertDontSee('auth-language-menu', false);
     }
 
     public function test_users_can_authenticate_using_the_login_screen(): void

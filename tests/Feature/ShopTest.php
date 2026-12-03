@@ -2209,6 +2209,11 @@ class ShopTest extends TestCase
             ->assertOk()
             ->assertSee('0 items')
             ->assertSee('Go to panel')
+            ->assertSee('id="guest-account-menu"', false)
+            ->assertSee('id="guest-mobile-account-menu"', false)
+            ->assertSee('data-bs-target="#guestMobileAccountModal"', false)
+            ->assertSee('id="guestMobileAccountModal"', false)
+            ->assertSee('id="navbarDropdownNotificationMobile"', false)
             ->assertSee('data-cart-preview-list', false)
             ->assertDontSee('data-shop-cart-button', false)
             ->assertSee('Cart')
@@ -2219,6 +2224,7 @@ class ShopTest extends TestCase
             ->assertOk()
             ->assertSee('.navbar-top {', false)
             ->assertSee('z-index: 1030;', false)
+            ->assertSee('data-navbar-settings-button', false)
             ->assertSee('data-shop-cart-button', false)
             ->assertSee('data-cart-preview-list', false)
             ->assertSee('data-cart-preview-empty', false)
@@ -2227,9 +2233,20 @@ class ShopTest extends TestCase
             ->assertSee('btn shop-product-details-button btn-sm w-100', false)
             ->assertSee('--falcon-btn-bg: #ffb51b', false);
 
+        $this->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('data-shop-cart-button', false)
+            ->assertSee('id="navbarDropdownCart"', false)
+            ->assertSee('id="navbarMobileCartButton"', false)
+            ->assertSee('data-bs-target="#navbarMobileCartModal"', false)
+            ->assertSee('id="navbarMobileCartModal"', false)
+            ->assertDontSee('<a class="dropdown-item" href="'.route('shop.cart').'"', false)
+            ->assertSee('cart-preview-modal', false)
+            ->assertSee('id="navbarDropdownNotification"', false);
+
         $this->get(route('shop.cart'))
             ->assertOk()
-            ->assertDontSee('data-shop-cart-button', false)
+            ->assertSee('data-shop-cart-button', false)
             ->assertDontSee('data-fa-transform', false)
             ->assertSee('notification-indicator-number', false);
 
@@ -2237,6 +2254,12 @@ class ShopTest extends TestCase
             ->assertRedirect(route('shop.cart'));
 
         $this->get(route('shop.panel'))
+            ->assertOk()
+            ->assertSee('Shopping cart, 2 items')
+            ->assertSee('data-cart-preview-item="'.$product->id.'"', false)
+            ->assertSee('USB mouse');
+
+        $this->get(route('dashboard'))
             ->assertOk()
             ->assertSee('Shopping cart, 2 items')
             ->assertSee('data-cart-preview-item="'.$product->id.'"', false)
@@ -2256,6 +2279,11 @@ class ShopTest extends TestCase
             '/class="notification-indicator-number[^"]*"[^>]*>\s*2\s*</',
             $response->getContent(),
         );
+
+        config(['services.shop.maintenance' => true]);
+        $this->get(route('dashboard'))
+            ->assertOk()
+            ->assertDontSee('data-shop-cart-button', false);
     }
 
     public function test_adding_a_product_asynchronously_returns_the_updated_cart_count(): void

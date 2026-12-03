@@ -528,13 +528,13 @@ class WorkspaceNotificationsTest extends TestCase
             ->assertSee('Notifications')
             ->assertSee('meta name="csrf-token"', false)
             ->assertSee('id="unread-notifications-count"', false)
-            ->assertSee('text-bg-primary ms-auto', false)
+            ->assertSee('notification-indicator-number bg-primary rounded-pill', false)
             ->assertSee('aria-label="1 unread notifications"', false)
             ->assertSee('data-notification-read-all', false)
             ->assertSee('class="bi bi-bell"', false)
             ->assertSee('id="navbarNotificationsModal"', false)
             ->assertSee('id="navbar-notifications-unread-summary"', false)
-            ->assertSee('modal-fullscreen-md-down', false)
+            ->assertSee('notification-preview-modal', false)
             ->assertSee('Your Notifications')
             ->assertSee('notification-unread', false)
             ->assertSee('avatar-name rounded-circle bg-primary-subtle text-primary d-flex align-items-center justify-content-center', false)
@@ -583,7 +583,39 @@ class WorkspaceNotificationsTest extends TestCase
             ->assertOk()
             ->assertSee('id="navbarDropdownNotification"', false)
             ->assertDontSee('notification-indicator-primary', false)
-            ->assertSee('class="badge rounded-pill text-bg-primary ms-auto d-none"', false);
+            ->assertSee('class="notification-indicator-number bg-primary rounded-pill d-none"', false);
+    }
+
+    public function test_notifications_page_paginates_newest_notifications(): void
+    {
+        $user = User::factory()->create();
+        $notifications = collect(range(1, 6))->map(function (int $number) use ($user): \Illuminate\Notifications\DatabaseNotification {
+            $createdAt = now()->subMinutes($number);
+
+            return $user->notifications()->create([
+                'id' => (string) Str::uuid(),
+                'type' => WorkspaceNotification::class,
+                'data' => ['title' => 'Notification '.$number, 'message' => 'Test pagination.'],
+                'created_at' => $createdAt,
+                'updated_at' => $createdAt,
+            ]);
+        });
+
+        $firstPage = $this->actingAs($user)
+            ->get(route('notifications.index'))
+            ->assertOk()
+            ->assertSee('aria-label="Notification pagination"', false)
+            ->assertSee('aria-label="Go to page 2"', false)
+            ->assertSee('Showing 1 to 5 of 6 notifications');
+
+        $firstPageItems = $firstPage->getOriginalContent()->getData()['notifications'];
+        $this->assertSame($notifications->first()->id, $firstPageItems->first()->id);
+        $this->assertSame(5, $firstPageItems->perPage());
+
+        $secondPage = $this->get(route('notifications.index', ['page' => 2]))->assertOk();
+        $secondPageItems = $secondPage->getOriginalContent()->getData()['notifications'];
+        $this->assertSame(2, $secondPageItems->currentPage());
+        $this->assertSame($notifications->last()->id, $secondPageItems->first()->id);
     }
 
     public function test_users_cannot_read_another_users_notification(): void

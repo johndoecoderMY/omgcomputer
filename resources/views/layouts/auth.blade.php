@@ -8,20 +8,10 @@
     <main class="main" id="top">
         <div class="container-fluid pt-3">
             <div class="d-flex justify-content-end">
-                <div class="dropdown">
-                    <button class="btn btn-outline-secondary btn-sm dropdown-toggle" id="auth-language-menu" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-                        <span class="bi bi-translate me-1" aria-hidden="true"></span>{{ ['en' => 'EN', 'ms' => 'BM', 'zh_CN' => '中文'][app()->getLocale()] ?? 'EN' }}
-                    </button>
-                    <div class="dropdown-menu dropdown-menu-end" aria-labelledby="auth-language-menu">
-                        @foreach (['en' => 'English', 'ms' => 'Bahasa Melayu', 'zh_CN' => '中文'] as $locale => $language)
-                            <form method="POST" action="{{ route('language.update') }}">
-                                @csrf
-                                <input type="hidden" name="locale" value="{{ $locale }}">
-                                <button class="dropdown-item" type="submit" @if (app()->getLocale() === $locale) aria-current="true" @endif>{{ $language }}</button>
-                            </form>
-                        @endforeach
-                    </div>
-                </div>
+                <button class="btn btn-outline-secondary btn-sm" type="button" aria-label="{{ __('Settings') }}"
+                    data-bs-toggle="modal" data-bs-target="#guestSettingsModal" data-auth-settings-button>
+                    <span class="bi bi-gear" aria-hidden="true"></span>
+                </button>
             </div>
         </div>
 
@@ -29,6 +19,7 @@
             @yield('content')
 
         </div>
+        @include('layouts.guest.settings-modal')
         @stack('modal')
 
 

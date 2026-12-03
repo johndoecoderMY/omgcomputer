@@ -25,6 +25,7 @@ class PublicAboutTest extends TestCase
             ->assertSee('Clear advice')
             ->assertSee('Your approval first')
             ->assertSee('Computer repair & upgrades')
+            ->assertSee('<h2 class="h4 text-1000 mt-2 mb-2">OMG Empire</h2>', false)
             ->assertSee('SSM registration no.')
             ->assertSee('OMG Computer is owned by OMG Empire.')
             ->assertSee('202603286108')
