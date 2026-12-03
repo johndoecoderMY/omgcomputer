@@ -433,6 +433,7 @@ Route::middleware(['auth', 'password.changed', 'verified', 'workspace.access'])-
         Route::post('/custom-pc-builder/drafts', 'storeCustomPcBuilderDraft')->name('custom-pc-builder.drafts.store');
         Route::get('/custom-pc-builder/drafts/{draft}/edit', 'editCustomPcBuilderDraft')->name('custom-pc-builder.drafts.edit');
         Route::post('/custom-pc-builder/drafts/{draft}', 'updateCustomPcBuilderDraft')->name('custom-pc-builder.drafts.update');
+        Route::post('/custom-pc-builder/drafts/{draft}/list-in-shop', 'listCustomPcBuildInShop')->name('custom-pc-builder.drafts.list-in-shop');
         Route::delete('/custom-pc-builder/drafts/{draft}', 'destroyCustomPcBuilderDraft')->name('custom-pc-builder.drafts.destroy');
         Route::get('/custom-pc-builder/parts', 'customPcBuilderParts')->name('custom-pc-builder.parts');
         Route::get('/custom-pc-builder/components', 'customPcBuilderComponents')->name('custom-pc-builder.components');

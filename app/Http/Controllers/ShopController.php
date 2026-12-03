@@ -21,6 +21,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -72,6 +73,9 @@ class ShopController extends Controller
             'productCount' => $products->total(),
             'types' => InventoryPart::TYPES,
             'filters' => $this->productListingFilters($request),
+            'cartPreviewItems' => $request->user()?->hasRole('customer')
+                ? $this->cartPreviewItems($request->session()->get(self::CART_KEY, []))
+                : [],
         ]);
     }
 
@@ -86,6 +90,9 @@ class ShopController extends Controller
         return view('shop.public.products.show', [
             'product' => $product,
             'types' => InventoryPart::TYPES,
+            'cartPreviewItems' => $request->user()?->hasRole('customer')
+                ? $this->cartPreviewItems($request->session()->get(self::CART_KEY, []))
+                : [],
             'upgradeOptions' => $product->type === 'ready_built_pc'
                 ? $product->upgradeOptions()
                     ->where('is_for_sale', true)
@@ -114,6 +121,8 @@ class ShopController extends Controller
 
     public function editCustomPcBuilderDraft(CustomPcBuildDraft $draft): View
     {
+        abort_if($draft->listed_inventory_part_id !== null, 409, 'This build draft has already been listed in the shop.');
+
         return $this->customPcBuilderView($draft);
     }
 
@@ -147,7 +156,7 @@ class ShopController extends Controller
     public function customPcBuilderDrafts(): View
     {
         $drafts = CustomPcBuildDraft::query()
-            ->with('user:id,name')
+            ->with(['user:id,name', 'listedInventoryPart:id,name'])
             ->latest('updated_at')
             ->paginate(20);
         $componentIds = $drafts->getCollection()
@@ -181,8 +190,118 @@ class ShopController extends Controller
             ->with('success', 'Custom PC build draft saved.');
     }
 
+    public function listCustomPcBuildInShop(Request $request, CustomPcBuildDraft $draft): RedirectResponse
+    {
+        abort_if($draft->listed_inventory_part_id !== null, 409, 'This build draft has already been listed in the shop.');
+
+        $data = Validator::make($draft->form_data, $this->customPcBuilderDraftRules())->validate();
+        if (! filled($data['build_name'] ?? null)) {
+            throw ValidationException::withMessages([
+                'build_name' => 'Enter a build name before listing it in the shop.',
+            ]);
+        }
+
+        $lines = collect($data['items'] ?? [])
+            ->filter(fn (mixed $item): bool => is_array($item) && filled($item['custom_pc_component_id'] ?? null))
+            ->values();
+        if ($lines->isEmpty()) {
+            throw ValidationException::withMessages([
+                'items' => 'Select at least one component before listing this build.',
+            ]);
+        }
+
+        foreach ($lines as $index => $line) {
+            foreach (['quantity', 'unit_cost', 'unit_price'] as $field) {
+                if (! filled($line[$field] ?? null)) {
+                    throw ValidationException::withMessages([
+                        "items.{$index}.{$field}" => 'Complete the quantity, cost, and customer price for every selected component.',
+                    ]);
+                }
+            }
+        }
+
+        $components = CustomPcComponent::query()
+            ->whereIn('id', $lines->pluck('custom_pc_component_id'))
+            ->get()
+            ->keyBy('id');
+        $subtotal = round($lines->sum(fn (array $line): float => (int) $line['quantity'] * (float) $line['unit_price']), 2);
+        $costTotal = round($lines->sum(fn (array $line): float => (int) $line['quantity'] * (float) $line['unit_cost']), 2);
+        $discount = (float) ($data['discount_amount'] ?? 0);
+        if ($discount > $subtotal) {
+            throw ValidationException::withMessages([
+                'discount_amount' => 'Discount cannot exceed the subtotal.',
+            ]);
+        }
+
+        $taxRate = (float) ($data['tax_rate'] ?? config('billing.tax_rate', 6));
+        $taxableSubtotal = $subtotal - $discount;
+        $sellingPrice = round($taxableSubtotal + round($taxableSubtotal * $taxRate / 100, 2), 2);
+        if ($sellingPrice <= 0 || $sellingPrice > 9999999999.99 || $costTotal > 9999999999.99) {
+            throw ValidationException::withMessages([
+                'items' => 'The build must have a positive shop price and totals within the supported price limit.',
+            ]);
+        }
+
+        $descriptionLines = ['Custom PC build'];
+        if (filled($data['intended_use'] ?? null)) {
+            $descriptionLines[] = 'Intended use: '.$data['intended_use'];
+        }
+        $buildGroups = $lines->groupBy('build_group')->values();
+        foreach ($buildGroups as $buildIndex => $buildLines) {
+            $descriptionLines[] = '';
+            $descriptionLines[] = 'PC '.($buildIndex + 1);
+            foreach ($buildLines as $line) {
+                $component = $components->get($line['custom_pc_component_id']);
+                $descriptionLines[] = sprintf(
+                    '%d x %s: %s',
+                    (int) $line['quantity'],
+                    InventoryPart::TYPES[$component->type] ?? $component->type,
+                    $component->name,
+                );
+            }
+        }
+        $description = implode("\n", $descriptionLines);
+        if (Str::length($description) > 2000) {
+            throw ValidationException::withMessages([
+                'items' => 'The component list is too long to use as a shop description. Remove some components and try again.',
+            ]);
+        }
+
+        $product = DB::transaction(function () use ($data, $description, $costTotal, $sellingPrice, $request, $draft): InventoryPart {
+            $lockedDraft = CustomPcBuildDraft::query()->lockForUpdate()->findOrFail($draft->id);
+            abort_if($lockedDraft->listed_inventory_part_id !== null, 409, 'This build draft has already been listed in the shop.');
+
+            $product = InventoryPart::query()->create([
+                'name' => $data['build_name'],
+                'sku' => 'CUSTOM-PC-'.Str::upper((string) Str::uuid()),
+                'type' => 'ready_built_pc',
+                'description' => $description,
+                'cost_price' => $costTotal,
+                'selling_price' => $sellingPrice,
+                'is_for_sale' => true,
+                'stock_quantity' => 1,
+                'reorder_level' => 0,
+            ]);
+            $product->movements()->create([
+                'user_id' => $request->user()->id,
+                'type' => 'received',
+                'quantity_change' => 1,
+                'quantity_after' => 1,
+                'note' => 'Custom PC build listed in the shop.',
+            ]);
+            $lockedDraft->update(['listed_inventory_part_id' => $product->id]);
+
+            return $product;
+        });
+
+        return redirect()->route('shop.products.show', $product)
+            ->with('success', 'Custom PC build listed in the shop.');
+    }
+
     public function updateCustomPcBuilderDraft(Request $request, CustomPcBuildDraft $draft): RedirectResponse
     {
+        abort_if($draft->listed_inventory_part_id !== null, 409, 'This build draft has already been listed in the shop.');
+
         $data = $this->validateCustomPcBuilderDraft($request);
         $draft->update([
             'build_name' => $data['build_name'] ?? null,
@@ -208,7 +327,15 @@ class ShopController extends Controller
      */
     private function validateCustomPcBuilderDraft(Request $request): array
     {
-        return $request->validate([
+        return $request->validate($this->customPcBuilderDraftRules());
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function customPcBuilderDraftRules(): array
+    {
+        return [
             'build_name' => ['nullable', 'string', 'max:255'],
             'intended_use' => ['nullable', 'string', 'max:1000'],
             'customer_name' => ['nullable', 'string', 'max:255'],
@@ -226,7 +353,7 @@ class ShopController extends Controller
             'items.*.unit_price' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
             'items.*.component_type' => ['nullable', 'string', 'max:50'],
             'items.*.build_group' => ['nullable', 'string', 'max:20'],
-        ]);
+        ];
     }
 
     public function customPcBuilderParts(): View
@@ -760,6 +887,7 @@ class ShopController extends Controller
                 'quantity' => "Only {$product->stock_quantity} of {$product->name} are currently in stock.",
             ]);
         }
+        unset($cart[$product->id]);
         $cart[$product->id] = $quantity;
         $request->session()->put(self::CART_KEY, $cart);
 
@@ -887,6 +1015,7 @@ class ShopController extends Controller
             }
         }
 
+        unset($cart[$product->id]);
         $cart[$product->id] = $quantity;
         foreach ($upgrades as $upgrade) {
             $upgradeQuantity = (int) ($cart[$upgrade->id] ?? 0) + $quantityToAdd;
@@ -895,6 +1024,7 @@ class ShopController extends Controller
                     'upgrade_ids' => "Only {$upgrade->stock_quantity} of {$upgrade->name} are currently in stock.",
                 ]);
             }
+            unset($cart[$upgrade->id]);
             $cart[$upgrade->id] = $upgradeQuantity;
         }
         $request->session()->put(self::CART_KEY, $cart);
@@ -903,6 +1033,7 @@ class ShopController extends Controller
             return response()->json([
                 'message' => 'Product added to cart.',
                 'cartCount' => collect($cart)->sum(),
+                'cartPreview' => $this->cartPreviewItems($cart),
             ]);
         }
 
@@ -1386,6 +1517,40 @@ class ShopController extends Controller
                     'available' => $product->stock_quantity,
                 ],
             ]);
+    }
+
+    private function cartPreviewItems(array $cart): array
+    {
+        $latestProductIds = array_reverse(array_slice(array_keys($cart), -3));
+        if ($latestProductIds === []) {
+            return [];
+        }
+
+        $products = InventoryPart::query()
+            ->whereIn('id', $latestProductIds)
+            ->get()
+            ->keyBy('id');
+
+        $items = [];
+        foreach ($latestProductIds as $productId) {
+            $product = $products->get($productId);
+            if (! $product) {
+                continue;
+            }
+
+            $quantity = (int) ($cart[$productId] ?? 0);
+            $unitPrice = (float) $product->selling_price;
+            $items[] = [
+                'id' => $product->id,
+                'name' => $product->name,
+                'quantity' => $quantity,
+                'unitPrice' => $unitPrice,
+                'lineTotal' => $unitPrice * $quantity,
+                'url' => route('shop.panel.products.show', $product),
+            ];
+        }
+
+        return $items;
     }
 
     private function validateProduct(Request $request, ?InventoryPart $product = null): array

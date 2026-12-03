@@ -17,7 +17,7 @@ use App\Models\ProductService;
 use App\Models\Project;
 use App\Models\RepairTicket;
 use App\Models\User;
-use App\Notifications\QuotationInAppNotification;
+use App\Notifications\BillingDocumentAvailableNotification;
 use App\Services\BillingReceiptService;
 use App\Services\ChipCollect;
 use App\Services\GuestInvoicePaymentLinkService;
@@ -991,6 +991,7 @@ class BillingController extends Controller
             $chip,
             $paymentLinks,
         );
+        $this->notifyRegisteredCustomerAccounts($invoice);
 
         return $this->invoiceEmailRedirect($invoice, $emailSent);
     }
@@ -1058,24 +1059,21 @@ class BillingController extends Controller
                 $chip,
                 $paymentLinks,
             );
+            $this->notifyRegisteredCustomerAccounts($invoice);
 
             return $this->invoiceEmailRedirect($invoice, $emailSent);
         }
 
-        if ($data['status'] === 'sent' && ($data['delivery'] ?? null) === 'in_app') {
-            $email = strtolower(trim((string) $document->customer_email));
-            if ($email !== '') {
-                User::role('customer')
-                    ->whereRaw('LOWER(TRIM(email)) = ?', [$email])
-                    ->get()
-                    ->each(fn (User $customer) => $customer->notify(new QuotationInAppNotification($document)));
-            }
-        }
+        $customerNotified = $data['status'] === 'sent'
+            ? $this->notifyRegisteredCustomerAccounts($document)
+            : false;
 
         return redirect()
             ->route('billing.documents.show', $document)
-            ->with('success', $data['status'] === 'sent' && ($data['delivery'] ?? null) === 'in_app'
-                ? 'Quotation marked as sent and added to the customer panel.'
+            ->with('success', $data['status'] === 'sent'
+                ? ($customerNotified
+                    ? 'Quotation marked as sent and added to the customer panel.'
+                    : 'Quotation status updated.')
                 : ($user->hasRole('customer') ? 'Thank you. Your quotation response has been recorded.' : 'Quotation status updated.'));
     }
 
@@ -1112,6 +1110,7 @@ class BillingController extends Controller
                 $chip,
                 $paymentLinks,
             );
+            $this->notifyRegisteredCustomerAccounts($invoice);
             $notifier->notifyStaff(
                 null,
                 'Quotation accepted',
@@ -1167,22 +1166,20 @@ class BillingController extends Controller
                 'customer_email' => $data['email'],
                 'status' => 'sent',
             ]);
-
-            $matchingAccounts = User::role('customer')
-                ->whereRaw('LOWER(TRIM(email)) = ?', [strtolower(trim($data['email']))])
-                ->get();
-            $matchingAccounts->each(fn (User $customer) => $customer->notify(new QuotationInAppNotification($document)));
         }
+        $customerNotified = $this->notifyRegisteredCustomerAccounts($document);
 
         if (! $emailSent) {
             return back()->with('error', $document->type === 'quotation'
-                ? 'Quotation was added to the customer panel, but the email could not be sent. Check the outgoing SMTP settings in Email Server Settings and try again.'
+                ? ($customerNotified
+                    ? 'Quotation was added to the customer panel, but the email could not be sent. Check the outgoing SMTP settings in Email Server Settings and try again.'
+                    : 'Quotation email could not be sent. Check the outgoing SMTP settings in Email Server Settings and try again.')
                 : 'Invoice email could not be sent. Check the outgoing SMTP settings in Email Server Settings and try again.');
         }
 
         $delivery = ucfirst($document->type).' '.$document->number.' was emailed to '.$data['email'].'.';
-        if ($document->type === 'quotation' && $matchingAccounts->isNotEmpty()) {
-            $delivery = 'Quotation '.$document->number.' was sent to the customer panel and emailed to '.$data['email'].'.';
+        if ($customerNotified) {
+            $delivery = ucfirst($document->type).' '.$document->number.' was sent to the customer panel and emailed to '.$data['email'].'.';
         }
 
         return back()->with('success', $delivery);
@@ -1570,6 +1567,23 @@ class BillingController extends Controller
         return redirect()
             ->route('billing.documents.show', $invoice)
             ->with('error', 'Invoice '.$invoice->number.' was created, but the email could not be sent. Check the outgoing SMTP settings in Email Server Settings or use WhatsApp to share it.');
+    }
+
+    private function notifyRegisteredCustomerAccounts(BillingDocument $document): bool
+    {
+        $email = strtolower(trim((string) $document->customer_email));
+        if ($email === '') {
+            return false;
+        }
+
+        $customers = User::role('customer')
+            ->whereRaw('LOWER(TRIM(email)) = ?', [$email])
+            ->get();
+        $customers->each(
+            fn (User $customer) => $customer->notify(new BillingDocumentAvailableNotification($document)),
+        );
+
+        return $customers->isNotEmpty();
     }
 
     private function validateLineItems(array $items): void

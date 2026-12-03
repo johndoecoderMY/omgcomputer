@@ -13,6 +13,7 @@ class CustomPcBuildDraft extends Model
         'intended_use',
         'customer_name',
         'form_data',
+        'listed_inventory_part_id',
     ];
 
     protected function casts(): array
@@ -25,5 +26,10 @@ class CustomPcBuildDraft extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function listedInventoryPart(): BelongsTo
+    {
+        return $this->belongsTo(InventoryPart::class, 'listed_inventory_part_id');
     }
 }

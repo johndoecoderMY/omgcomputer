@@ -52,6 +52,10 @@ class ShopTest extends TestCase
             ->get(route('shop.cart'))
             ->assertServiceUnavailable()
             ->assertSee('Our shop is coming soon');
+        $this->get(route('profile.edit'))
+            ->assertOk()
+            ->assertDontSee('data-shop-cart-button', false)
+            ->assertDontSee(route('shop.cart'), false);
     }
 
     public function test_staff_can_delete_a_shop_product(): void
@@ -635,6 +639,10 @@ class ShopTest extends TestCase
             ->assertOk()
             ->assertSee('Custom PC builder')
             ->assertSee('6.00%')
+            ->assertSee('Build details')
+            ->assertSee('Customer details')
+            ->assertSee('Quotation details')
+            ->assertDontSee('Build and customer details')
             ->assertSee('name="custom_pc_build" value="1"', false)
             ->assertSee('Select a motherboard to filter processors by socket')
             ->assertSee('Starter profiles suggest targets only')
@@ -668,6 +676,7 @@ class ShopTest extends TestCase
             ->assertSee('id="whatsapp-build-message"', false)
             ->assertSee('id="copy-whatsapp-message"', false)
             ->assertSee('Copy WhatsApp message')
+            ->assertDontSee('List in shop')
             ->assertSee('title="Remove component"', false)
             ->assertSee('viewBox="0 0 16 16"', false)
             ->assertSee('Search parts')
@@ -728,6 +737,116 @@ class ShopTest extends TestCase
         $this->assertNull($quote->items()->firstOrFail()->inventory_part_id);
         $this->assertSame(180.0, (float) $quote->items()->firstOrFail()->unit_cost);
         $this->assertSame(2, $cpu->fresh()->stock_quantity);
+    }
+
+    public function test_custom_pc_build_can_be_listed_as_a_ready_built_shop_product(): void
+    {
+        $staff = $this->staffUser();
+        $cpu = CustomPcComponent::query()->create([
+            'name' => 'Shop-list CPU',
+            'type' => 'cpu',
+            'cost_price' => 500,
+            'selling_price' => 800,
+        ]);
+        $gpu = CustomPcComponent::query()->create([
+            'name' => 'Shop-list GPU',
+            'type' => 'gpu',
+            'cost_price' => 700,
+            'selling_price' => 1000,
+        ]);
+
+        $draftData = [
+            'build_name' => 'Creator workstation',
+            'intended_use' => 'Video editing',
+            'customer_name' => 'Private customer name',
+            'tax_rate' => 6,
+            'discount_amount' => 100,
+            'items' => [
+                [
+                    'custom_pc_component_id' => $cpu->id,
+                    'quantity' => 1,
+                    'unit_cost' => 500,
+                    'unit_price' => 800,
+                    'build_group' => '1',
+                ],
+                [
+                    'custom_pc_component_id' => $gpu->id,
+                    'quantity' => 1,
+                    'unit_cost' => 700,
+                    'unit_price' => 1000,
+                    'build_group' => '1',
+                ],
+            ],
+        ];
+        $this->actingAs($staff)->post(route('shop.custom-pc-builder.drafts.store'), $draftData)
+            ->assertRedirect(route('shop.custom-pc-builder.drafts.index'))
+            ->assertSessionHasNoErrors();
+
+        $draft = CustomPcBuildDraft::query()->where('build_name', 'Creator workstation')->firstOrFail();
+        $this->actingAs($staff)->get(route('shop.custom-pc-builder.drafts.index'))
+            ->assertOk()
+            ->assertSee('List in shop');
+        $response = $this->actingAs($staff)->post(route('shop.custom-pc-builder.drafts.list-in-shop', $draft), [
+            'build_name' => 'Unsaved name must not be used',
+        ])->assertSessionHasNoErrors();
+
+        $product = InventoryPart::query()->where('name', 'Creator workstation')->firstOrFail();
+        $response->assertRedirect(route('shop.products.show', $product));
+        $this->assertSame($product->id, $draft->fresh()->listed_inventory_part_id);
+        $this->assertSame('ready_built_pc', $product->type);
+        $this->assertTrue($product->is_for_sale);
+        $this->assertSame(1, $product->stock_quantity);
+        $this->assertSame(1200.0, (float) $product->cost_price);
+        $this->assertSame(1802.0, (float) $product->selling_price);
+        $this->assertStringContainsString('CPU: Shop-list CPU', $product->description);
+        $this->assertStringContainsString('GPU: Shop-list GPU', $product->description);
+        $this->assertStringNotContainsString('Private customer name', $product->description);
+        $this->assertDatabaseHas('inventory_movements', [
+            'inventory_part_id' => $product->id,
+            'user_id' => $staff->id,
+            'type' => 'received',
+            'quantity_change' => 1,
+            'quantity_after' => 1,
+        ]);
+        $this->get(route('shop.public.products.show', $product))
+            ->assertOk()
+            ->assertSee('Creator workstation')
+            ->assertSee('Shop-list CPU');
+        $this->actingAs($staff)->get(route('shop.custom-pc-builder.drafts.index'))
+            ->assertOk()
+            ->assertSee('Listed in shop')
+            ->assertSee('View listing');
+        $this->actingAs($staff)->post(route('shop.custom-pc-builder.drafts.list-in-shop', $draft))
+            ->assertStatus(409);
+        $this->assertSame(1, InventoryPart::query()->where('name', 'Creator workstation')->count());
+    }
+
+    public function test_custom_pc_shop_listing_requires_component_prices(): void
+    {
+        $staff = $this->staffUser();
+        $cpu = CustomPcComponent::query()->create([
+            'name' => 'Unpriced shop-list CPU',
+            'type' => 'cpu',
+        ]);
+
+        $this->actingAs($staff)->post(route('shop.custom-pc-builder.drafts.store'), [
+            'build_name' => 'Unpriced PC',
+            'items' => [[
+                'custom_pc_component_id' => $cpu->id,
+                'quantity' => 1,
+                'unit_cost' => 0,
+                'unit_price' => '',
+            ]],
+        ])->assertRedirect(route('shop.custom-pc-builder.drafts.index'))
+            ->assertSessionHasNoErrors();
+        $draft = CustomPcBuildDraft::query()->where('build_name', 'Unpriced PC')->firstOrFail();
+
+        $this->actingAs($staff)->from(route('shop.custom-pc-builder.drafts.index'))
+            ->post(route('shop.custom-pc-builder.drafts.list-in-shop', $draft))
+            ->assertRedirect(route('shop.custom-pc-builder.drafts.index'))
+            ->assertSessionHasErrors('items.0.unit_price');
+
+        $this->assertDatabaseMissing('inventory_parts', ['name' => 'Unpriced PC']);
     }
 
     public function test_custom_pc_builder_seeds_socket_specs_and_filters_cpu_options(): void
@@ -2082,23 +2201,47 @@ class ShopTest extends TestCase
         ]);
 
         $this->actingAs($this->staffUser())->get(route('dashboard'))
-            ->assertDontSee('data-cart-count', false);
+            ->assertDontSee('data-cart-count', false)
+            ->assertDontSee('data-shop-cart-button', false);
 
-        $this->actingAs($user)->get(route('shop.cart'))
+        $this->actingAs($user)->get('/')
             ->assertOk()
             ->assertSee('Shopping cart, 0 items')
-            ->assertSee('class="bi bi-cart3"', false)
+            ->assertDontSee('data-shop-cart-button', false)
+            ->assertSee('Cart');
+
+        $this->get(route('shop.panel'))
+            ->assertOk()
+            ->assertSee('.navbar-top {', false)
+            ->assertSee('z-index: 1030;', false)
+            ->assertSee('data-shop-cart-button', false)
+            ->assertSee('data-cart-preview-list', false)
+            ->assertSee('data-cart-preview-empty', false)
+            ->assertSee('View full cart')
+            ->assertSee('btn btn-primary btn-sm w-100', false)
+            ->assertSee('btn shop-product-details-button btn-sm w-100', false)
+            ->assertSee('--falcon-btn-bg: #ffb51b', false);
+
+        $this->get(route('shop.cart'))
+            ->assertOk()
+            ->assertDontSee('data-shop-cart-button', false)
             ->assertDontSee('data-fa-transform', false)
             ->assertSee('notification-indicator-number', false);
 
         $this->post(route('shop.cart.add', $product), ['quantity' => 2])
             ->assertRedirect(route('shop.cart'));
 
+        $this->get(route('shop.panel'))
+            ->assertOk()
+            ->assertSee('Shopping cart, 2 items')
+            ->assertSee('data-cart-preview-item="'.$product->id.'"', false)
+            ->assertSee('USB mouse');
+
         $response = $this->get(route('shop.cart'));
         $response->assertOk()
             ->assertSee('Shopping cart, 2 items');
         $this->assertMatchesRegularExpression(
-            '/class="notification-indicator-number"[^>]*>\s*2\s*</',
+            '/class="notification-indicator-number[^"]*"[^>]*>\s*2\s*</',
             $response->getContent(),
         );
     }
@@ -2122,7 +2265,41 @@ class ShopTest extends TestCase
         $this->actingAs($user)->postJson(route('shop.cart.add', $product), ['quantity' => 2])
             ->assertOk()
             ->assertJsonPath('message', 'Product added to cart.')
-            ->assertJsonPath('cartCount', 2);
+            ->assertJsonPath('cartCount', 2)
+            ->assertJsonPath('cartPreview.0.id', $product->id)
+            ->assertJsonPath('cartPreview.0.name', $product->name)
+            ->assertJsonPath('cartPreview.0.quantity', 2);
+    }
+
+    public function test_cart_dropdown_previews_only_the_three_most_recent_items(): void
+    {
+        $this->seed(PlannerRoleSeeder::class);
+        $user = User::factory()->create();
+        $user->assignRole('customer');
+
+        $products = collect(range(1, 4))->map(fn (int $number) => InventoryPart::query()->create([
+            'name' => "Cart preview item {$number}",
+            'sku' => "CART-PREVIEW-{$number}",
+            'type' => 'peripheral',
+            'selling_price' => 25 * $number,
+            'cost_price' => 10 * $number,
+            'stock_quantity' => 4,
+            'reorder_level' => 1,
+            'is_for_sale' => true,
+        ]));
+
+        $response = $this->actingAs($user)
+            ->withSession(['shop_cart' => $products->mapWithKeys(fn (InventoryPart $product): array => [$product->id => 1])->all()])
+            ->get(route('shop.panel'))
+            ->assertOk()
+            ->assertSee('Shopping cart, 4 items')
+            ->assertSee('View full cart');
+
+        preg_match_all('/data-cart-preview-item="(\d+)"/', $response->getContent(), $previewItemMatches);
+        $this->assertSame(
+            $products->slice(1)->reverse()->pluck('id')->all(),
+            array_map('intval', $previewItemMatches[1]),
+        );
     }
 
     private function staffUser(): User

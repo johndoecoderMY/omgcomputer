@@ -1,3 +1,9 @@
+<style>
+    .navbar-top {
+        z-index: 1030;
+    }
+</style>
+
 <nav class="navbar navbar-light navbar-glass navbar-top navbar-expand">
     <button class="btn navbar-toggler-humburger-icon navbar-toggler me-1 me-sm-3" type="button"
         data-bs-toggle="collapse" data-bs-target="#navbarVerticalCollapse" aria-controls="navbarVerticalCollapse"
@@ -42,6 +48,52 @@
             @php
                 $cartItemCount = collect(session('shop_cart', []))->sum();
             @endphp
+            @if (!config('services.shop.maintenance', false) && request()->routeIs('shop.panel', 'shop.panel.*'))
+                <li class="nav-item dropdown d-flex align-items-center px-2">
+                    <a class="nav-link px-0 {{ $cartItemCount > 0 ? 'notification-indicator notification-indicator-primary notification-indicator-fill' : '' }}"
+                        href="{{ route('shop.cart') }}" id="navbarDropdownCart" role="button"
+                        data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false"
+                        aria-label="Shopping cart, {{ $cartItemCount }} {{ \Illuminate\Support\Str::plural('item', $cartItemCount) }}"
+                        data-shop-cart-button data-hide-on-body-scroll="data-hide-on-body-scroll">
+                        <span class="bi bi-cart3" style="font-size: 22px;" aria-hidden="true"></span>
+                        <span class="notification-indicator-number bg-primary rounded-pill {{ $cartItemCount > 0 ? '' : 'd-none' }}"
+                            style="width: auto; min-width: 1rem; padding: 0 .15rem;" aria-live="polite" data-cart-count>
+                            {{ $cartItemCount > 99 ? '99+' : $cartItemCount }}
+                        </span>
+                    </a>
+                    <div class="dropdown-menu dropdown-caret dropdown-menu-end dropdown-menu-card dropdown-menu-notification dropdown-caret-bg"
+                        aria-labelledby="navbarDropdownCart">
+                        <div class="card card-notification shadow-none">
+                            <div class="card-header d-flex justify-content-between align-items-center">
+                                <h2 class="card-header-title h6 mb-0">Shopping cart</h2>
+                                <span class="small text-body-secondary" data-cart-item-summary>
+                                    {{ $cartItemCount }} {{ \Illuminate\Support\Str::plural('item', $cartItemCount) }}
+                                </span>
+                            </div>
+                            <div class="scrollbar-overlay notification-list" style="max-height: 19rem;">
+                                <div class="list-group list-group-flush fw-normal" data-cart-preview-list>
+                                    @forelse ($cartPreviewItems as $item)
+                                        <a class="list-group-item list-group-item-action d-flex align-items-center gap-2 py-2"
+                                            href="{{ $item['url'] }}" data-cart-preview-item="{{ $item['id'] }}">
+                                            <span class="text-primary" aria-hidden="true"><i class="bi bi-box-seam"></i></span>
+                                            <span class="flex-grow-1 text-truncate">
+                                                <span class="d-block fw-semibold text-truncate">{{ $item['name'] }}</span>
+                                                <span class="small text-body-secondary">{{ $item['quantity'] }} × RM {{ number_format($item['unitPrice'], 2) }}</span>
+                                            </span>
+                                            <span class="small fw-semibold text-nowrap">RM {{ number_format($item['lineTotal'], 2) }}</span>
+                                        </a>
+                                    @empty
+                                        <p class="small text-body-secondary text-center py-4 mb-0" data-cart-preview-empty>Your cart is empty.</p>
+                                    @endforelse
+                                </div>
+                            </div>
+                            <div class="card-footer text-center">
+                                <a class="card-link d-block" href="{{ route('shop.cart') }}">View full cart</a>
+                            </div>
+                        </div>
+                    </div>
+                </li>
+            @endif
         @endif
 
         @auth
@@ -77,10 +129,12 @@
                         <a class="dropdown-item" href="{{ route('shop.my-orders.index') }}">
                             <span class="bi bi-receipt me-2 text-body-secondary" aria-hidden="true"></span>My orders
                         </a>
-                        <a class="dropdown-item" href="{{ route('shop.cart') }}" aria-label="Shopping cart, {{ $cartItemCount }} {{ \Illuminate\Support\Str::plural('item', $cartItemCount) }}">
-                            <span class="bi bi-cart3 me-2 text-body-secondary" aria-hidden="true"></span>Cart
-                            <span class="notification-indicator-number" style="position: static; width: auto; height: auto; min-width: 1.5rem; padding: 0.15rem 0.45rem; color: var(--falcon-white); background: var(--falcon-primary); border-radius: 1rem; top: auto; right: auto;" data-cart-count>{{ $cartItemCount > 99 ? '99+' : $cartItemCount }}</span>
-                        </a>
+                        @if (!config('services.shop.maintenance', false))
+                            <a class="dropdown-item" href="{{ route('shop.cart') }}" aria-label="Shopping cart, {{ $cartItemCount }} {{ \Illuminate\Support\Str::plural('item', $cartItemCount) }}">
+                                <span class="bi bi-cart3 me-2 text-body-secondary" aria-hidden="true"></span>Cart
+                                <span class="notification-indicator-number {{ $cartItemCount > 0 ? '' : 'd-none' }}" style="position: static; width: auto; height: auto; min-width: 1.5rem; padding: 0.15rem 0.45rem; color: var(--falcon-white); background: var(--falcon-primary); border-radius: 1rem; top: auto; right: auto;" data-cart-count>{{ $cartItemCount > 99 ? '99+' : $cartItemCount }}</span>
+                            </a>
+                        @endif
                         <div class="dropdown-divider"></div>
                     @else
                         <a class="dropdown-item" href="{{ route('email.inbox') }}">

@@ -52,10 +52,12 @@
                                     <a class="dropdown-item" href="{{ route('shop.my-orders.index') }}">
                                         <span class="bi bi-receipt me-2 text-body-secondary" aria-hidden="true"></span>My orders
                                     </a>
-                                    <a class="dropdown-item" href="{{ route('shop.cart') }}" aria-label="Shopping cart, {{ $cartItemCount }} {{ \Illuminate\Support\Str::plural('item', $cartItemCount) }}">
-                                        <span class="bi bi-cart3 me-2 text-body-secondary" aria-hidden="true"></span>Cart
-                                        <span class="badge rounded-pill text-bg-primary ms-1" data-cart-count>{{ $cartItemCount > 99 ? '99+' : $cartItemCount }}</span>
-                                    </a>
+                                    @if (!config('services.shop.maintenance', false))
+                                        <a class="dropdown-item" href="{{ route('shop.cart') }}" aria-label="Shopping cart, {{ $cartItemCount }} {{ \Illuminate\Support\Str::plural('item', $cartItemCount) }}">
+                                            <span class="bi bi-cart3 me-2 text-body-secondary" aria-hidden="true"></span>Cart
+                                            <span class="badge rounded-pill text-bg-primary ms-1 {{ $cartItemCount > 0 ? '' : 'd-none' }}" data-cart-count>{{ $cartItemCount > 99 ? '99+' : $cartItemCount }}</span>
+                                        </a>
+                                    @endif
                                     <div class="dropdown-divider"></div>
                                 @else
                                     <a class="dropdown-item" href="{{ route('email.inbox') }}">

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\BusinessExpense;
 use App\Models\FinanceAccount;
 use App\Models\FinanceTransaction;
+use App\Models\User;
 use App\Services\WorkspaceNotifier;
 use App\Support\PdfAttachmentImage;
 use Illuminate\Http\RedirectResponse;
@@ -63,8 +64,10 @@ class BusinessExpenseController extends Controller
         $data['user_id'] = $request->user()->id;
         $data['cycle_paid_amount'] = 0;
         $expense = BusinessExpense::query()->create($data);
-        $notifier->notifyAdmins(
+        $this->notifyExpenseStaff(
+            $notifier,
             $request->user(),
+            $category,
             BusinessExpense::CATEGORIES[$category].' added',
             sprintf('%s was added: %s.', BusinessExpense::CATEGORIES[$category], $expense->name),
             route('expenses.index', $category),
@@ -91,8 +94,10 @@ class BusinessExpenseController extends Controller
         $this->ensureExpenseCategory($category, $expense);
         $data = $this->validateExpense($request);
         $expense->update($data);
-        $notifier->notifyAdmins(
+        $this->notifyExpenseStaff(
+            $notifier,
             $request->user(),
+            $category,
             BusinessExpense::CATEGORIES[$category].' updated',
             sprintf('%s was updated: %s.', BusinessExpense::CATEGORIES[$category], $expense->name),
             route('expenses.index', $category),
@@ -106,8 +111,10 @@ class BusinessExpenseController extends Controller
         $this->ensureExpenseCategory($category, $expense);
         $expenseName = $expense->name;
         $expense->delete();
-        $notifier->notifyAdmins(
+        $this->notifyExpenseStaff(
+            $notifier,
             $request->user(),
+            $category,
             BusinessExpense::CATEGORIES[$category].' removed',
             sprintf('%s was removed: %s.', BusinessExpense::CATEGORIES[$category], $expenseName),
             route('expenses.index', $category),
@@ -176,8 +183,10 @@ class BusinessExpenseController extends Controller
 
             $lockedExpense->save();
         });
-        $notifier->notifyAdmins(
+        $this->notifyExpenseStaff(
+            $notifier,
             $request->user(),
+            $category,
             BusinessExpense::CATEGORIES[$category].' payment recorded',
             sprintf('A payment was recorded for %s.', $expense->name),
             route('expenses.index', $category),
@@ -232,5 +241,22 @@ class BusinessExpenseController extends Controller
     {
         $this->ensureCategory($category);
         abort_unless($expense->category === $category, 404);
+    }
+
+    private function notifyExpenseStaff(
+        WorkspaceNotifier $notifier,
+        User $actor,
+        string $category,
+        string $title,
+        string $message,
+        string $url,
+    ): void {
+        if (in_array($category, ['rental', 'bills'], true)) {
+            $notifier->notifyStaff($actor, $title, $message, $url);
+
+            return;
+        }
+
+        $notifier->notifyAdmins($actor, $title, $message, $url);
     }
 }

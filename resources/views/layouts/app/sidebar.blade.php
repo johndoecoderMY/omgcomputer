@@ -86,12 +86,14 @@
                                 <span class="nav-link-text ps-1">Browse products</span>
                             </div>
                         </a>
-                        <a class="nav-link" href="{{ route('shop.cart') }}">
-                            <div class="d-flex align-items-center">
-                                <span class="nav-link-icon"><span class="bi bi-cart3"></span></span>
-                                <span class="nav-link-text ps-1">Cart &amp; checkout</span>
-                            </div>
-                        </a>
+                        @if (!config('services.shop.maintenance', false))
+                            <a class="nav-link" href="{{ route('shop.cart') }}">
+                                <div class="d-flex align-items-center">
+                                    <span class="nav-link-icon"><span class="bi bi-cart3"></span></span>
+                                    <span class="nav-link-text ps-1">Cart &amp; checkout</span>
+                                </div>
+                            </a>
+                        @endif
                         <a class="nav-link" href="{{ route('shop.my-orders.index') }}">
                             <div class="d-flex align-items-center">
                                 <span class="nav-link-icon"><span class="bi bi-receipt"></span></span>

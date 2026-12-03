@@ -398,9 +398,14 @@ class WorkspaceNotificationsTest extends TestCase
         $this->assertSame($actor->id, RepairTicket::query()->firstOrFail()->created_by_user_id);
     }
 
-    public function test_expense_notifications_are_limited_to_other_admins(): void
+    public function test_rental_and_bill_expense_notifications_reach_other_staff_with_push_enabled(): void
     {
         $this->seed(PlannerRoleSeeder::class);
+        config([
+            'services.beams.enabled' => true,
+            'services.beams.instance_id' => 'test-instance',
+            'services.beams.secret_key' => 'test-secret-key-with-at-least-32-bytes',
+        ]);
         Notification::fake();
         $actor = User::factory()->create();
         $actor->assignRole('admin');
@@ -409,18 +414,35 @@ class WorkspaceNotificationsTest extends TestCase
         $member = User::factory()->create();
         $member->assignRole('member');
 
+        foreach (['rental', 'bills'] as $category) {
+            $this->actingAs($actor)
+                ->post(route('expenses.store', $category), [
+                    'name' => ucfirst($category).' expense',
+                    'amount' => 1800,
+                    'frequency' => 'monthly',
+                    'due_date' => today()->addDays(5)->toDateString(),
+                ])
+                ->assertSessionHasNoErrors();
+
+            $title = ucfirst($category).' added';
+            Notification::assertSentTo($admin, WorkspaceNotification::class, fn (WorkspaceNotification $notification): bool => $notification->title === $title);
+            Notification::assertSentTo($member, WorkspaceNotification::class, fn (WorkspaceNotification $notification): bool => $notification->title === $title);
+        }
+
+        Notification::assertNotSentTo($actor, WorkspaceNotification::class);
+        $this->assertContains(
+            BeamsPushNotifier::class,
+            (new WorkspaceNotification('Rental added', 'Rental was added.', route('expenses.index', 'rental')))->via($member),
+        );
+
         $this->actingAs($actor)
-            ->post(route('expenses.store', 'rental'), [
-                'name' => 'Office rent',
-                'amount' => 1800,
-                'frequency' => 'monthly',
-                'due_date' => today()->addDays(5)->toDateString(),
+            ->post(route('expenses.store', 'services'), [
+                'name' => 'Managed service',
+                'amount' => 80,
+                'frequency' => 'once',
             ])
             ->assertSessionHasNoErrors();
-
-        Notification::assertSentTo($admin, WorkspaceNotification::class, fn (WorkspaceNotification $notification): bool => $notification->title === 'Rental added');
-        Notification::assertNotSentTo($member, WorkspaceNotification::class);
-        Notification::assertNotSentTo($actor, WorkspaceNotification::class);
+        Notification::assertNotSentTo($member, WorkspaceNotification::class, fn (WorkspaceNotification $notification): bool => $notification->title === 'Services added');
     }
 
     public function test_project_events_notify_project_task_assignees(): void

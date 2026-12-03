@@ -146,7 +146,7 @@
                     </div>
                 </div>
                 <div class="card">
-                    <div class="card-header fw-semibold">Build and customer details</div>
+                    <div class="card-header fw-semibold">Build details</div>
                     <div class="card-body row g-3">
                         <div class="col-md-6">
                             <label class="form-label" for="build_name">Build name</label>
@@ -156,6 +156,11 @@
                             <label class="form-label" for="intended_use">What is this PC for?</label>
                             <input class="form-control" id="intended_use" name="intended_use" value="{{ old('intended_use', $draft?->intended_use) }}" maxlength="1000" placeholder="e.g. gaming, work, editing">
                         </div>
+                    </div>
+                </div>
+                <div class="card mt-3">
+                    <div class="card-header fw-semibold">Customer details</div>
+                    <div class="card-body row g-3">
                         <div class="col-md-6">
                             <label class="form-label" for="customer_name">Customer name</label>
                             <input class="form-control" id="customer_name" name="customer_name" value="{{ old('customer_name', $draft?->form_data['customer_name'] ?? '') }}" maxlength="255" required>
@@ -168,13 +173,18 @@
                             <label class="form-label" for="customer_phone">Phone</label>
                             <x-phone-input id="customer_phone" name="customer_phone" :value="old('customer_phone', $draft?->form_data['customer_phone'] ?? '')" maxlength="64" />
                         </div>
-                        <div class="col-md-6">
-                            <label class="form-label" for="due_date">Quotation valid until</label>
-                            <input class="form-control" id="due_date" name="due_date" type="date" value="{{ old('due_date', $draft?->form_data['due_date'] ?? '') }}">
-                        </div>
                         <div class="col-12">
                             <label class="form-label" for="customer_address">Billing address</label>
                             <textarea class="form-control" id="customer_address" name="customer_address" rows="2" maxlength="2000">{{ old('customer_address', $draft?->form_data['customer_address'] ?? '') }}</textarea>
+                        </div>
+                    </div>
+                </div>
+                <div class="card mt-3">
+                    <div class="card-header fw-semibold">Quotation details</div>
+                    <div class="card-body row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label" for="due_date">Quotation valid until</label>
+                            <input class="form-control" id="due_date" name="due_date" type="date" value="{{ old('due_date', $draft?->form_data['due_date'] ?? '') }}">
                         </div>
                         <div class="col-12">
                             <label class="form-label" for="notes">Notes</label>
@@ -202,7 +212,7 @@
                         <div class="d-flex justify-content-between mb-2"><span>Tax ({{ number_format((float) old('tax_rate', $draft?->form_data['tax_rate'] ?? $taxRate), 2) }}%)</span><span id="build-tax">RM 0.00</span></div>
                         <hr>
                         <div class="d-flex justify-content-between fw-bold"><span>Total</span><span id="build-total">RM 0.00</span></div>
-                        <p class="small text-body-secondary mt-3 mb-0">Copy the WhatsApp message for a quick customer update, save a build draft to continue planning later, or create a quotation to review in Billing.</p>
+                        <p class="small text-body-secondary mt-3 mb-0">Copy the WhatsApp message for a quick customer update, save a build draft to continue planning later, or create a quotation to review in Billing. Saved drafts can be listed in the shop.</p>
                     </div>
                     <div class="card-footer d-grid gap-2">
                         <button class="btn btn-success" type="button" id="copy-whatsapp-message" disabled>

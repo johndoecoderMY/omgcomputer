@@ -19,8 +19,17 @@
         box-shadow: 0 .75rem 1.5rem rgba(23, 32, 51, .16) !important;
     }
 
-    .shop-product-filters-customer {
-        top: 1rem;
+    .shop-product-details-button {
+        --falcon-btn-color: #172033;
+        --falcon-btn-bg: #ffb51b;
+        --falcon-btn-border-color: #ffb51b;
+        --falcon-btn-hover-color: #172033;
+        --falcon-btn-hover-bg: #e6a317;
+        --falcon-btn-hover-border-color: #e6a317;
+        --falcon-btn-focus-shadow-rgb: 255, 181, 27;
+        --falcon-btn-active-color: #172033;
+        --falcon-btn-active-bg: #cc9015;
+        --falcon-btn-active-border-color: #cc9015;
     }
 
     .shop-filter-fab {
@@ -115,7 +124,7 @@
                                         </form>
                                     @endif
                                 @endauth
-                                <a class="btn btn-primary btn-sm w-100" href="{{ route($shopProductRoute, $product) }}">{{ __('View details') }}<i class="bi bi-arrow-right ms-2" aria-hidden="true"></i></a>
+                                <a class="btn shop-product-details-button btn-sm w-100" href="{{ route($shopProductRoute, $product) }}">{{ __('View details') }}<i class="bi bi-arrow-right ms-2" aria-hidden="true"></i></a>
                             </div>
                         </div>
                     </article>

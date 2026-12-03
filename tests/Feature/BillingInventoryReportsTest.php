@@ -17,7 +17,9 @@ use App\Models\ProductService;
 use App\Models\Project;
 use App\Models\RepairTicket;
 use App\Models\User;
+use App\Notifications\BillingDocumentAvailableNotification;
 use App\Notifications\WorkspaceNotification;
+use App\Services\BeamsPushNotifier;
 use App\Services\ChipCollect;
 use Database\Seeders\PlannerRoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -1039,10 +1041,64 @@ class BillingInventoryReportsTest extends TestCase
             fn (WorkspaceNotification $notification): bool => $notification->title === 'Quotation accepted'
                 && str_contains($notification->message, $invoice->number),
         );
+        Notification::assertSentTo(
+            $customer,
+            BillingDocumentAvailableNotification::class,
+            fn (BillingDocumentAvailableNotification $notification): bool => $notification->document->is($invoice)
+                && $notification->toArray($customer)['title'] === 'Invoice '.$invoice->number,
+        );
+        $this->actingAs($customer)
+            ->get(route('billing.documents.show', $invoice))
+            ->assertOk()
+            ->assertSee($invoice->number);
         Mail::assertSent(
             InvoiceMail::class,
             fn (InvoiceMail $mail): bool => $mail->hasTo($customer->email),
         );
+    }
+
+    public function test_sent_quotation_notifies_only_the_matching_registered_customer(): void
+    {
+        Notification::fake();
+        $this->seed(PlannerRoleSeeder::class);
+        config([
+            'services.beams.enabled' => true,
+            'services.beams.instance_id' => 'test-instance',
+            'services.beams.secret_key' => 'test-secret-key-with-at-least-32-bytes',
+        ]);
+        $staff = $this->adminUser();
+        $customer = User::factory()->create(['email' => 'quotation-account@example.test']);
+        $customer->assignRole('customer');
+        $customer->forceFill(['notification_preferences' => ['push' => true]])->save();
+        $otherCustomer = User::factory()->create(['email' => 'different-account@example.test']);
+        $otherCustomer->assignRole('customer');
+        $project = Project::query()->create([
+            'name' => 'Quotation notification project',
+            'customer_user_id' => $customer->id,
+        ]);
+        $quotation = $this->createDraftQuotation($project, $customer->email);
+        Notification::assertNothingSent();
+
+        $this->actingAs($staff)
+            ->post(route('billing.documents.quotation-status', $quotation), ['status' => 'sent'])
+            ->assertRedirect(route('billing.documents.show', $quotation))
+            ->assertSessionHas('success', 'Quotation marked as sent and added to the customer panel.');
+
+        Notification::assertSentTo(
+            $customer,
+            BillingDocumentAvailableNotification::class,
+            fn (BillingDocumentAvailableNotification $notification): bool => $notification->document->is($quotation)
+                && $notification->toArray($customer)['title'] === 'Quotation '.$quotation->number,
+        );
+        Notification::assertNotSentTo($otherCustomer, BillingDocumentAvailableNotification::class);
+        $this->assertContains(
+            BeamsPushNotifier::class,
+            (new BillingDocumentAvailableNotification($quotation))->via($customer),
+        );
+        $this->actingAs($customer)
+            ->get(route('billing.documents.show', $quotation))
+            ->assertOk()
+            ->assertSee($quotation->number);
     }
 
     public function test_accepting_a_quotation_issues_an_invoice_and_deducts_linked_stock(): void

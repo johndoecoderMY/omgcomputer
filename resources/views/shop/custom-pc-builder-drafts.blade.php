@@ -10,6 +10,11 @@
     @if (session('success'))
         <div class="alert alert-success">{{ session('success') }}</div>
     @endif
+    @if ($errors->any())
+        <div class="alert alert-danger">
+            <ul class="mb-0">@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
+        </div>
+    @endif
 
     <div class="card">
         <div class="table-responsive">
@@ -51,10 +56,28 @@
                             </td>
                             <td>
                                 <div>{{ $draft->updated_at->format('M j, Y') }}</div>
-                                <div class="small text-body-secondary">Draft · {{ $draft->user?->name ?? 'Former staff member' }}</div>
+                                <div class="small text-body-secondary">
+                                    @if ($draft->listed_inventory_part_id)
+                                        Listed in shop · {{ $draft->user?->name ?? 'Former staff member' }}
+                                    @else
+                                        Draft · {{ $draft->user?->name ?? 'Former staff member' }}
+                                    @endif
+                                </div>
                             </td>
                             <td class="text-end text-nowrap">
-                                <a class="btn btn-sm btn-outline-primary" href="{{ route('shop.custom-pc-builder.drafts.edit', $draft) }}">Edit</a>
+                                @if ($draft->listed_inventory_part_id)
+                                    @if ($draft->listedInventoryPart)
+                                        <a class="btn btn-sm btn-outline-success" href="{{ route('shop.products.show', $draft->listedInventoryPart) }}">View listing</a>
+                                    @else
+                                        <span class="small text-body-secondary">Listing unavailable</span>
+                                    @endif
+                                @else
+                                    <a class="btn btn-sm btn-outline-primary" href="{{ route('shop.custom-pc-builder.drafts.edit', $draft) }}">Edit</a>
+                                    <form class="d-inline" method="POST" action="{{ route('shop.custom-pc-builder.drafts.list-in-shop', $draft) }}">
+                                        @csrf
+                                        <button class="btn btn-sm btn-outline-success" type="submit">List in shop</button>
+                                    </form>
+                                @endif
                                 <form class="d-inline" method="POST" action="{{ route('shop.custom-pc-builder.drafts.destroy', $draft) }}"
                                     onsubmit="return confirm('Delete this saved PC build draft?')">
                                     @csrf
