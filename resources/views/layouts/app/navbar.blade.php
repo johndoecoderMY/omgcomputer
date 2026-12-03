@@ -96,10 +96,6 @@
             @endif
         @endif
 
-        @auth
-            @include('notifications._navbar')
-        @endauth
-
         <li class="nav-item dropdown">
             <a class="nav-link pe-0 ps-2" href="{{ route('profile.edit') }}" id="navbarDropdownUser" role="button"
                 data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false"
@@ -121,6 +117,7 @@
                         <div class="fw-semibold text-body">{{ auth()->user()->name }}</div>
                         <div class="small text-body-secondary text-break">{{ auth()->user()->email }}</div>
                     </div>
+                    @include('notifications._navbar')
                     <div class="dropdown-divider"></div>
                     @if (auth()->user()->hasRole('customer'))
                         <a class="dropdown-item" href="{{ route('shop.tracking') }}">
@@ -169,3 +166,5 @@
         </li>
     </ul>
 </nav>
+
+@include('notifications._modal')

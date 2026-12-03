@@ -527,10 +527,14 @@ class WorkspaceNotificationsTest extends TestCase
             ->assertOk()
             ->assertSee('Notifications')
             ->assertSee('meta name="csrf-token"', false)
-            ->assertSee('id="unread-notifications-count" class="notification-indicator-number bg-primary rounded-pill', false)
+            ->assertSee('id="unread-notifications-count"', false)
+            ->assertSee('text-bg-primary ms-auto', false)
             ->assertSee('aria-label="1 unread notifications"', false)
             ->assertSee('data-notification-read-all', false)
             ->assertSee('class="bi bi-bell"', false)
+            ->assertSee('id="navbarNotificationsModal"', false)
+            ->assertSee('id="navbar-notifications-unread-summary"', false)
+            ->assertSee('modal-fullscreen-md-down', false)
             ->assertSee('Your Notifications')
             ->assertSee('notification-unread', false)
             ->assertSee('avatar-name rounded-circle bg-primary-subtle text-primary d-flex align-items-center justify-content-center', false)
@@ -579,7 +583,7 @@ class WorkspaceNotificationsTest extends TestCase
             ->assertOk()
             ->assertSee('id="navbarDropdownNotification"', false)
             ->assertDontSee('notification-indicator-primary', false)
-            ->assertSee('class="notification-indicator-number bg-primary rounded-pill d-none"', false);
+            ->assertSee('class="badge rounded-pill text-bg-primary ms-auto d-none"', false);
     }
 
     public function test_users_cannot_read_another_users_notification(): void

@@ -181,6 +181,18 @@
                  justify-content: center;
                  width: 100%;
              }
+             .guest-navbar .navbar-collapse .navbar-nav > .nav-item.dropdown {
+                 flex-direction: column;
+                 align-items: center;
+             }
+             .guest-navbar .navbar-collapse .navbar-nav > .nav-item.dropdown > .dropdown-menu {
+                 position: static !important;
+                 inset: auto !important;
+                 transform: none !important;
+                 width: min(100%, 24rem);
+                 max-width: calc(100vw - 2rem);
+                 margin-top: .5rem;
+             }
          }
      </style>
      @stack('styles')

@@ -62,6 +62,8 @@ class ExampleTest extends TestCase
             ->assertSee('data-notifications-user="'.$user->id.'"', false)
             ->assertSee('data-notification-read-prefix="'.route('notifications.index').'"', false)
             ->assertSee('navbarDropdownNotification')
+            ->assertSee('id="navbarNotificationsModal"', false)
+            ->assertSee('modal-fullscreen-md-down', false)
             ->assertSee('Email inbox')
             ->assertSee(route('email.inbox'))
             ->assertSee('Calendar')

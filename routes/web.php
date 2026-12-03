@@ -506,11 +506,6 @@ Route::middleware(['auth', 'password.changed', 'verified', 'workspace.access'])-
     });
 
     Route::prefix('expenses')->name('expenses.')->middleware('not-customer')->controller(BusinessExpenseController::class)->group(function (): void {
-        Route::post('/{category}/{expense}/attachments', [AttachmentController::class, 'storeExpense'])
-            ->whereIn('category', ['rental', 'bills', 'services'])->name('attachments.store');
-        Route::patch('/{category}/{expense}/attachments/{attachment}/caption', [AttachmentController::class, 'updateExpenseCaption'])
-            ->whereIn('category', ['rental', 'bills', 'services'])->name('attachments.caption');
-        Route::get('/{category}/{expense}/pdf', 'pdf')->whereIn('category', ['rental', 'bills', 'services'])->name('pdf');
         Route::get('/{category}/create', 'create')->whereIn('category', ['rental', 'bills', 'services'])->name('create');
         Route::post('/{category}', 'store')->whereIn('category', ['rental', 'bills', 'services'])->name('store');
         Route::get('/{category}/{expense}/edit', 'edit')->whereIn('category', ['rental', 'bills', 'services'])->name('edit');

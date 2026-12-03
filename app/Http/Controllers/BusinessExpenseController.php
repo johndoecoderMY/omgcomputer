@@ -7,16 +7,12 @@ use App\Models\FinanceAccount;
 use App\Models\FinanceTransaction;
 use App\Models\User;
 use App\Services\WorkspaceNotifier;
-use App\Support\PdfAttachmentImage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\File;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
-use Mpdf\Mpdf;
 
 class BusinessExpenseController extends Controller
 {
@@ -25,7 +21,7 @@ class BusinessExpenseController extends Controller
         $this->ensureCategory($category);
         $expenses = BusinessExpense::query()
             ->where('category', $category)
-            ->with(['payments.user', 'payments.financeTransaction.account', 'attachments'])
+            ->with(['payments.user', 'payments.financeTransaction.account'])
             ->orderByRaw('due_date IS NULL')
             ->orderBy('due_date')
             ->orderBy('name')
@@ -193,29 +189,6 @@ class BusinessExpenseController extends Controller
         );
 
         return redirect()->route('expenses.index', $category)->with('success', 'Payment recorded.');
-    }
-
-    public function pdf(string $category, BusinessExpense $expense, PdfAttachmentImage $attachmentImage)
-    {
-        $this->ensureExpenseCategory($category, $expense);
-        $expense->load(['payments.user', 'attachments']);
-        $photos = $expense->attachments
-            ->filter(fn ($attachment): bool => str_starts_with($attachment->mime_type, 'image/'))
-            ->map(fn ($attachment): array => $attachmentImage->make($attachment));
-        $documents = $expense->attachments->where('mime_type', 'application/pdf');
-
-        $tempDirectory = storage_path('app/mpdf-tmp');
-        File::ensureDirectoryExists($tempDirectory);
-        $mpdf = new Mpdf(['tempDir' => $tempDirectory]);
-        $mpdf->AliasNbPages();
-        $mpdf->SetFooter('|Page {PAGENO} of {nb}|');
-        $mpdf->WriteHTML(view('expenses.pdf', compact('expense', 'photos'))->render());
-
-        $filename = Str::slug($expense->name).'-'.Str::slug($category).'.pdf';
-
-        return response($mpdf->Output($filename, 'S'))
-            ->header('Content-Type', 'application/pdf')
-            ->header('Content-Disposition', 'inline; filename="'.$filename.'"');
     }
 
     private function validateExpense(Request $request): array

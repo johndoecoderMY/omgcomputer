@@ -52,28 +52,6 @@ class AttachmentController extends Controller
         return back()->with('success', 'Project photo caption updated.');
     }
 
-    public function storeExpense(Request $request, string $category, BusinessExpense $expense, AttachmentStorage $storage): RedirectResponse
-    {
-        abort_unless($expense->category === $category, 404);
-        if ($request->exists('documents')) {
-            $data = $request->validate(AttachmentStorage::documentValidationRules());
-            $storage->storeDocuments($expense->attachments(), $data['documents'], $request->user(), $data['caption'] ?? null);
-        } else {
-            $data = $request->validate(AttachmentStorage::validationRules());
-            $storage->store($expense->attachments(), $data['photos'], $request->user(), $data['caption'] ?? null);
-        }
-
-        return back()->with('success', 'Expense files uploaded.');
-    }
-
-    public function updateExpenseCaption(Request $request, string $category, BusinessExpense $expense, Attachment $attachment): RedirectResponse
-    {
-        abort_unless($expense->category === $category, 404);
-        $this->updateCaption($request, $expense->attachments(), $attachment);
-
-        return back()->with('success', 'Expense photo caption updated.');
-    }
-
     public function storeTask(Request $request, Task $task, AttachmentStorage $storage): RedirectResponse
     {
         $data = $request->validate(AttachmentStorage::validationRules());

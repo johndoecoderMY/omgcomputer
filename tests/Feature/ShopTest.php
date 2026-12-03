@@ -2200,15 +2200,20 @@ class ShopTest extends TestCase
             'is_for_sale' => true,
         ]);
 
-        $this->actingAs($this->staffUser())->get(route('dashboard'))
+        $this->actingAs($this->staffUser())->get('/')
             ->assertDontSee('data-cart-count', false)
-            ->assertDontSee('data-shop-cart-button', false);
+            ->assertDontSee('data-shop-cart-button', false)
+            ->assertSee('Go to panel');
 
         $this->actingAs($user)->get('/')
             ->assertOk()
-            ->assertSee('Shopping cart, 0 items')
+            ->assertSee('0 items')
+            ->assertSee('Go to panel')
+            ->assertSee('data-cart-preview-list', false)
             ->assertDontSee('data-shop-cart-button', false)
-            ->assertSee('Cart');
+            ->assertSee('Cart')
+            ->assertSee('position: static !important;', false)
+            ->assertSee('flex-direction: column;', false);
 
         $this->get(route('shop.panel'))
             ->assertOk()
@@ -2236,6 +2241,13 @@ class ShopTest extends TestCase
             ->assertSee('Shopping cart, 2 items')
             ->assertSee('data-cart-preview-item="'.$product->id.'"', false)
             ->assertSee('USB mouse');
+
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('Go to panel')
+            ->assertSee('data-cart-preview-item="'.$product->id.'"', false)
+            ->assertSee('USB mouse')
+            ->assertSee('View full cart');
 
         $response = $this->get(route('shop.cart'));
         $response->assertOk()

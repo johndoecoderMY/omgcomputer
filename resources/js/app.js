@@ -541,11 +541,11 @@ if (userId) {
                 count.setAttribute('aria-label', `${result.unread_count} unread notifications`);
                 count.classList.toggle('d-none', result.unread_count === 0);
             }
+            const unreadSummary = document.getElementById('navbar-notifications-unread-summary');
+            if (unreadSummary) {
+                unreadSummary.textContent = `${result.unread_count} unread`;
+            }
             if (notificationLink) {
-                const hasUnread = result.unread_count > 0;
-                notificationLink.classList.toggle('notification-indicator', hasUnread);
-                notificationLink.classList.toggle('notification-indicator-primary', hasUnread);
-                notificationLink.classList.toggle('notification-indicator-fill', hasUnread);
                 notificationLink.setAttribute('aria-label', `Notifications, ${result.unread_count} unread`);
             }
 
@@ -832,12 +832,11 @@ const addAppNotificationToMenu = (notification) => {
         count.textContent = nextUnreadCount > 99 ? '99+' : String(nextUnreadCount);
         count.setAttribute('aria-label', `${nextUnreadCount} unread notifications`);
         count.classList.remove('d-none');
+        const unreadSummary = document.getElementById('navbar-notifications-unread-summary');
+        if (unreadSummary) {
+            unreadSummary.textContent = `${nextUnreadCount} unread`;
+        }
         const notificationLink = document.getElementById('navbarDropdownNotification');
-        notificationLink?.classList.add(
-            'notification-indicator',
-            'notification-indicator-primary',
-            'notification-indicator-fill',
-        );
         notificationLink?.setAttribute('aria-label', `Notifications, ${nextUnreadCount} unread`);
     }
 

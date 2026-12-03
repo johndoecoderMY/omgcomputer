@@ -55,6 +55,28 @@ class BillingDocument extends Model
         ];
     }
 
+    public function scopeVisibleToCustomer(Builder $query, User $user): Builder
+    {
+        $email = strtolower(trim($user->email));
+        if ($email === '') {
+            return $query->whereRaw('1 = 0');
+        }
+
+        return $query
+            ->whereIn('type', ['invoice', 'quotation'])
+            ->where('status', '!=', 'draft')
+            ->whereRaw('LOWER(TRIM(customer_email)) = ?', [$email])
+            ->where(function (Builder $documents) use ($user, $email): void {
+                $documents->whereHas('project', fn (Builder $projects) => $projects->visibleToCustomer($user))
+                    ->orWhereHas('repairTicket.project', fn (Builder $projects) => $projects->visibleToCustomer($user))
+                    ->orWhereHas('repairTicket.customer', fn (Builder $customers) => $customers
+                        ->whereRaw('LOWER(TRIM(email)) = ?', [$email]))
+                    ->orWhere(function (Builder $directDocument): void {
+                        $directDocument->whereNull('project_id')->whereNull('repair_ticket_id');
+                    });
+            });
+    }
+
     public function items(): HasMany
     {
         return $this->hasMany(BillingDocumentItem::class);

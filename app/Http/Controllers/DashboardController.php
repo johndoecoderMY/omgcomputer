@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Booking;
+use App\Models\BillingDocument;
 use App\Models\Event;
 use App\Models\FlowChart;
 use App\Models\Project;
@@ -41,6 +42,12 @@ class DashboardController extends Controller
             return view('customer.dashboard', [
                 'projects' => $projects,
                 'projectCount' => Project::query()->visibleToCustomer($request->user())->count(),
+                'openInvoiceCount' => BillingDocument::query()
+                    ->visibleToCustomer($request->user())
+                    ->where('type', 'invoice')
+                    ->whereIn('status', ['issued', 'partial', 'part_paid'])
+                    ->whereColumn('paid_amount', '<', 'total')
+                    ->count(),
                 'activeTicketCount' => (clone $tickets)->whereNotIn('status', ['closed', 'cancelled'])->count(),
                 'recentTickets' => (clone $tickets)->limit(5)->get(),
                 'upcomingBookingCount' => (clone $bookings)

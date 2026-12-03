@@ -21,7 +21,7 @@
     @endif
 
     <div class="row g-3 mb-4">
-        <div class="col-sm-6 col-xl-4">
+        <div class="col-sm-6 col-xl-3">
             <a class="card h-100 text-decoration-none" href="{{ route('projects.index') }}">
                 <div class="card-body d-flex align-items-center gap-3">
                     <span class="avatar avatar-xl"><span class="avatar-name d-flex align-items-center justify-content-center rounded-circle bg-primary-subtle text-primary"><span class="bi bi-diagram-3" aria-hidden="true"></span></span></span>
@@ -29,7 +29,7 @@
                 </div>
             </a>
         </div>
-        <div class="col-sm-6 col-xl-4">
+        <div class="col-sm-6 col-xl-3">
             <a class="card h-100 text-decoration-none" href="{{ route('tickets.index') }}">
                 <div class="card-body d-flex align-items-center gap-3">
                     <span class="avatar avatar-xl"><span class="avatar-name d-flex align-items-center justify-content-center rounded-circle bg-warning-subtle text-warning"><span class="bi bi-tools" aria-hidden="true"></span></span></span>
@@ -37,11 +37,24 @@
                 </div>
             </a>
         </div>
-        <div class="col-sm-6 col-xl-4">
+        <div class="col-sm-6 col-xl-3">
             <a class="card h-100 text-decoration-none" href="{{ route('bookings.index') }}">
                 <div class="card-body d-flex align-items-center gap-3">
                     <span class="avatar avatar-xl"><span class="avatar-name d-flex align-items-center justify-content-center rounded-circle bg-success-subtle text-success"><span class="bi bi-calendar-check" aria-hidden="true"></span></span></span>
                     <div><p class="text-body-secondary mb-1">Upcoming appointments</p><h2 class="h3 mb-0 text-body">{{ $upcomingBookingCount }}</h2></div>
+                </div>
+            </a>
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <a class="card h-100 text-decoration-none" href="{{ route('billing.index') }}"
+                aria-label="Bills and payments, {{ $openInvoiceCount }} open {{ \Illuminate\Support\Str::plural('invoice', $openInvoiceCount) }}">
+                <div class="card-body d-flex align-items-center gap-3">
+                    <span class="avatar avatar-xl"><span class="avatar-name d-flex align-items-center justify-content-center rounded-circle bg-info-subtle text-info"><span class="bi bi-receipt" aria-hidden="true"></span></span></span>
+                    <div>
+                        <p class="text-body-secondary mb-1">Bills &amp; payments</p>
+                        <h2 class="h3 mb-0 text-body">{{ $openInvoiceCount }}</h2>
+                        <p class="small text-body-secondary mb-0">open invoices</p>
+                    </div>
                 </div>
             </a>
         </div>

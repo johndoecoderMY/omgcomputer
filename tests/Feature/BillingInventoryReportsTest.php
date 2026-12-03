@@ -1594,6 +1594,10 @@ class BillingInventoryReportsTest extends TestCase
         $invoice = $this->createIssuedInvoice($project, 90, 'invoice', $customer->email);
         $quotation = $this->createIssuedInvoice($project, 110, 'quotation', $customer->email);
         $draft = $this->createDraftQuotation($project, $customer->email);
+        $hiddenProject = Project::query()->create(['name' => 'Hidden billing project']);
+        $this->createIssuedInvoice($hiddenProject, 200, 'invoice', $customer->email);
+        $paidInvoice = $this->createIssuedInvoice($project, 45, 'invoice', $customer->email, status: 'paid');
+        $paidInvoice->update(['paid_amount' => $paidInvoice->total]);
 
         $this->actingAs($customer)
             ->get(route('projects.show', $project))
@@ -1601,6 +1605,12 @@ class BillingInventoryReportsTest extends TestCase
             ->assertSee($invoice->number)
             ->assertSee($quotation->number)
             ->assertDontSee($draft->number);
+        $this->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('Bills & payments')
+            ->assertSee('open invoices')
+            ->assertSee('aria-label="Bills and payments, 1 open invoice"', false)
+            ->assertSee('href="'.route('billing.index').'"', false);
         $this->actingAs($customer)
             ->post(route('billing.documents.quotation-status', $quotation), ['status' => 'accepted'])
             ->assertRedirect(route('billing.documents.show', $quotation));
