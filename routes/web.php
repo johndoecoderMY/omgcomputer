@@ -237,6 +237,10 @@ Route::get('/quotations/{document}/respond/{status}', [BillingController::class,
     ->middleware('signed')
     ->middleware(SetPublicLocale::class)
     ->name('billing.quotations.respond');
+Route::post('/quotations/{document}/respond/{status}', [BillingController::class, 'submitQuotationResponseFromEmail'])
+    ->middleware('signed')
+    ->middleware(SetPublicLocale::class)
+    ->name('billing.quotations.respond.submit');
 Route::get('/shared/billing/{document}/pdf', [BillingController::class, 'guestDocumentPdf'])
     ->middleware('signed')
     ->middleware('throttle:30,1')
@@ -684,6 +688,10 @@ Route::middleware(['auth', 'password.changed', 'verified', 'workspace.access'])-
             ->name('enhancements.documents.download');
         Route::post('/{project}/enhancement/checklists', [ProjectEnhancementController::class, 'storeChecklist'])
             ->middleware('not-customer')->name('enhancements.checklists.store');
+        Route::post('/{project}/enhancement/handover/approval', [ProjectEnhancementController::class, 'requestHandoverApproval'])
+            ->middleware('not-customer')->name('enhancements.handover.approval');
+        Route::post('/{project}/enhancement/handover', [ProjectEnhancementController::class, 'startClientHandover'])
+            ->middleware('not-customer')->name('enhancements.handover.start');
         Route::patch('/{project}/enhancement/checklists/items/{item}/toggle', [ProjectEnhancementController::class, 'toggleChecklistItem'])
             ->middleware('not-customer')->name('enhancements.checklists.toggle');
         Route::post('/{project}/enhancement/risks', [ProjectEnhancementController::class, 'storeRisk'])
@@ -704,6 +712,12 @@ Route::middleware(['auth', 'password.changed', 'verified', 'workspace.access'])-
             ->middleware('not-customer')->name('enhancements.templates.store');
         Route::post('/{project}/enhancement/feedback', [ProjectEnhancementController::class, 'storeFeedback'])
             ->name('enhancements.feedback.store');
+        Route::post('/{project}/enhancement/revision-requests', [ProjectEnhancementController::class, 'storeRevisionRequest'])
+            ->name('enhancements.revision-requests.store');
+        Route::get('/{project}/enhancement/revision-requests/{revisionRequest}/attachments/{attachment}', [ProjectEnhancementController::class, 'showRevisionAttachment'])
+            ->name('enhancements.revision-requests.attachments.show');
+        Route::patch('/{project}/enhancement/revision-requests/{revisionRequest}', [ProjectEnhancementController::class, 'respondToRevisionRequest'])
+            ->middleware('not-customer')->name('enhancements.revision-requests.respond');
         Route::middleware('not-customer')->group(function (): void {
             Route::get('/{project}/planning', [ProjectPlanningController::class, 'show'])->name('planning');
             Route::put('/{project}/planning/overview', [ProjectPlanningController::class, 'updateOverview'])->name('planning.overview.update');

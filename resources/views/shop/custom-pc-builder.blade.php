@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Custom PC builder')
+@section('title', 'Custom PC & laptop builder')
 
 @push('styles')
     <style>
@@ -19,10 +19,10 @@
 
 @section('content')
 <div class="container-fluid py-3">
-    <x-page-header eyebrow="Shop" title="Custom PC builder"
-        description="Search the component catalog, add your own RM quote prices, and share a build with your customer."
+    <x-page-header eyebrow="Shop" title="Custom PC & laptop builder"
+        description="Choose a desktop PC or laptop, browse the catalogue, add RM quote prices, and share a build with your customer."
         :back-url="route('shop.products.index')" :back-label="'Back to shop products'" />
-    <div class="d-flex justify-content-end mb-3">
+    <div class="d-flex flex-wrap justify-content-end gap-2 mb-3">
         <a class="btn btn-outline-primary" href="{{ route('shop.custom-pc-builder.drafts.index') }}">
             <i class="bi bi-folder2-open me-1" aria-hidden="true"></i>Saved build drafts
         </a>
@@ -43,10 +43,10 @@
                     <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
                         <div>
                             <h2 class="h5 mb-1">Build components</h2>
-                            <p class="small text-body-secondary mb-0">Build one or more PCs, then copy a customer-ready WhatsApp message or create a quotation. Search all parts, including catalog items with no stock; enter a manual RM quote price when needed. Starter profiles suggest targets only and never select parts or set prices. CPU and motherboard compatibility is checked separately for each PC.</p>
+                            <p class="small text-body-secondary mb-0">Build multiple PCs, laptops, or a combination. Copy a customer-ready WhatsApp message or create a quotation. Search all parts, including catalog items with no stock, and enter a manual RM quote price when needed. Starter profiles suggest targets only; they never select parts or set prices.</p>
                         </div>
                         <button class="btn btn-sm btn-outline-primary" type="button" id="add-pc-build">
-                            <i class="bi bi-plus me-1" aria-hidden="true"></i>Add another PC
+                            <i class="bi bi-plus me-1" aria-hidden="true"></i>Add another device
                         </button>
                     </div>
                     @php($previousBuilds = collect(old('items', $draft?->form_data['items'] ?? []))->groupBy(fn ($line) => $line['build_group'] ?? '1'))
@@ -56,9 +56,17 @@
                     <div id="component-builds" class="card-body">
                         @foreach ($previousBuilds as $buildIndex => $buildLines)
                             @php($previousComponents = $buildLines->groupBy('component_type'))
+                            @php($buildDeviceType = old('device_types.'.$loop->index, $draft?->form_data['device_types'][$loop->index] ?? ($buildLines->contains(fn ($line) => ($line['component_type'] ?? null) === 'laptop') ? 'laptop' : 'pc')))
+                            @php($deviceDetails = old('device_details.'.$loop->index, $draft?->form_data['device_details'][$loop->index] ?? []))
                             <section class="pc-build border rounded p-2 mb-3" data-build-index="{{ $loop->iteration }}">
                                 <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
-                                    <h3 class="h6 mb-0 build-title">PC {{ $loop->iteration }}</h3>
+                                    <div class="d-flex align-items-center gap-2">
+                                        <h3 class="h6 mb-0 build-title">{{ $buildDeviceType === 'laptop' ? 'Laptop' : 'PC' }} {{ $loop->iteration }}</h3>
+                                        <select class="form-select form-select-sm build-device-type" aria-label="Device type for build {{ $loop->iteration }}" style="width: 8.5rem">
+                                            <option value="pc" @selected($buildDeviceType === 'pc')>Desktop PC</option>
+                                            <option value="laptop" @selected($buildDeviceType === 'laptop')>Laptop</option>
+                                        </select>
+                                    </div>
                                     <div class="d-flex flex-wrap align-items-center gap-2">
                                         <label class="small text-body-secondary d-flex align-items-center gap-2 mb-0">
                                             <span>Starter profile</span>
@@ -69,8 +77,22 @@
                                                 <option value="high">High-end</option>
                                             </select>
                                         </label>
-                                        <button class="btn btn-sm btn-outline-secondary add-component" type="button">Add component</button>
-                                        <button class="btn btn-sm btn-outline-danger remove-build" type="button" @disabled($loop->first)>Remove PC</button>
+                                        <button class="btn btn-sm btn-outline-secondary add-component" type="button">{{ $buildDeviceType === 'laptop' ? 'Add peripheral' : 'Add component' }}</button>
+                                        <button class="btn btn-sm btn-outline-danger remove-build" type="button" @disabled($loop->first)>Remove device</button>
+                                    </div>
+                                </div>
+                                <div class="laptop-details row g-2 mb-3 {{ $buildDeviceType === 'laptop' ? '' : 'd-none' }}">
+                                    <div class="col-md-4">
+                                        <label class="form-label small mb-1">Brand</label>
+                                        <input class="form-control form-control-sm laptop-brand" type="text" maxlength="100" value="{{ $deviceDetails['brand'] ?? '' }}" placeholder="e.g. Lenovo">
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label small mb-1">Model</label>
+                                        <input class="form-control form-control-sm laptop-model" type="text" maxlength="150" value="{{ $deviceDetails['model'] ?? '' }}" placeholder="e.g. ThinkPad E14">
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label small mb-1">Specifications / notes</label>
+                                        <input class="form-control form-control-sm laptop-specifications" type="text" maxlength="1000" value="{{ $deviceDetails['specifications'] ?? '' }}" placeholder="e.g. 16 GB RAM, 512 GB SSD">
                                     </div>
                                 </div>
                                 <div class="build-template-guidance small text-body-secondary mt-2" role="status" aria-live="polite">Choose a profile to see suggested specs. This guide will not add parts or prices.</div>
@@ -84,7 +106,7 @@
                                         @php($sectionLines = collect([['custom_pc_component_id' => '', 'quantity' => 1, 'unit_price' => '']]))
                                     @endif
                                     @foreach ($sectionLines as $line)
-                                        <tr class="component-line">
+                                        <tr class="component-line" data-device-component="{{ $type === 'peripheral' ? 'shared' : ($type === 'laptop' ? 'laptop' : 'pc') }}">
                                             <td>
                                                 <span class="component-category fw-semibold">{{ $label }}</span>
                                                 <div class="component-status small text-body-secondary">Not selected</div>
@@ -188,7 +210,7 @@
                         </div>
                         <div class="col-12">
                             <label class="form-label" for="notes">Notes</label>
-                            <textarea class="form-control" id="notes" name="notes" rows="2" maxlength="5000">{{ old('notes', $draft?->form_data['notes'] ?? 'Custom PC build') }}</textarea>
+                            <textarea class="form-control" id="notes" name="notes" rows="2" maxlength="5000">{{ old('notes', $draft?->form_data['notes'] ?? 'Custom PC / laptop quote') }}</textarea>
                         </div>
                     </div>
                 </div>
@@ -459,7 +481,7 @@
 </div>
 
 <template id="component-line-template">
-    <tr class="component-line">
+    <tr class="component-line" data-device-component="pc">
         <td>
             <span class="component-category fw-semibold">Additional component</span>
             <div class="component-status small text-body-secondary">Not selected</div>
@@ -526,9 +548,25 @@
 
         const setBuildLabels = () => [...builds.querySelectorAll('.pc-build')].forEach((build, index) => {
             build.dataset.buildIndex = String(index + 1);
-            build.querySelector('.build-title').textContent = `PC ${index + 1}`;
+            const deviceName = build.querySelector('.build-device-type').value === 'laptop' ? 'Laptop' : 'PC';
+            build.querySelector('.build-title').textContent = `${deviceName} ${index + 1}`;
+            build.querySelector('.remove-build').textContent = 'Remove device';
             build.querySelector('.remove-build').disabled = builds.querySelectorAll('.pc-build').length === 1;
         });
+
+        const setDeviceMode = (build) => {
+            const isLaptop = build.querySelector('.build-device-type').value === 'laptop';
+            rowsForBuild(build).forEach((row) => {
+                row.hidden = row.dataset.deviceComponent !== 'shared'
+                    && row.dataset.deviceComponent !== (isLaptop ? 'laptop' : 'pc');
+            });
+            build.querySelector('.build-template-select').closest('label').classList.toggle('d-none', isLaptop);
+            build.querySelector('.laptop-details').classList.toggle('d-none', !isLaptop);
+            build.querySelector('.add-component').textContent = isLaptop ? 'Add peripheral' : 'Add component';
+            build.querySelector('.compatibility-message').classList.toggle('d-none', isLaptop);
+            build.querySelector('.performance-estimate').classList.toggle('d-none', isLaptop);
+            setBuildLabels();
+        };
 
         const categoryLabels = {
             cpu: 'CPU',
@@ -542,6 +580,7 @@
             operating_system: 'Operating system',
             software: 'Software / Microsoft',
             peripheral: 'Peripheral',
+            laptop: 'Laptop',
             other: 'Other',
         };
 
@@ -1161,13 +1200,26 @@
             const messageLines = [];
             let selectedCount = 0;
             let unpricedCount = 0;
+            const quotedDeviceTypes = new Set();
 
             builds.querySelectorAll('.pc-build').forEach((build, index) => {
-                const selectedRows = rowsForBuild(build).filter((row) => row.querySelector('.component-select').value);
+                const selectedRows = rowsForBuild(build).filter((row) =>
+                    !row.hidden && row.querySelector('.component-select').value
+                );
                 if (selectedRows.length === 0) return;
 
                 selectedCount += selectedRows.length;
-                messageLines.push(`\n*PC ${index + 1}*`);
+                const deviceName = build.querySelector('.build-device-type').value === 'laptop' ? 'Laptop' : 'PC';
+                quotedDeviceTypes.add(deviceName);
+                messageLines.push(`\n*${deviceName} ${index + 1}*`);
+                if (deviceName === 'Laptop') {
+                    const brand = build.querySelector('.laptop-brand').value.trim();
+                    const model = build.querySelector('.laptop-model').value.trim();
+                    const specifications = build.querySelector('.laptop-specifications').value.trim();
+                    if (brand) messageLines.push(`- Brand: ${brand}`);
+                    if (model) messageLines.push(`- Model: ${model}`);
+                    if (specifications) messageLines.push(`- Specifications: ${specifications}`);
+                }
                 selectedRows.forEach((row) => {
                     const option = row.querySelector('.component-select').selectedOptions[0];
                     const quantity = Number(row.querySelector('.component-quantity').value) || 1;
@@ -1205,7 +1257,10 @@
                 `*${totalLabel}: RM ${total.toFixed(2)}*`,
             );
 
-            const message = [`Hi ${customerName}, here's the proposed ${buildName || 'custom PC build'}:`];
+            const deviceDescription = quotedDeviceTypes.size > 1
+                ? 'custom PC and laptop quote'
+                : (quotedDeviceTypes.has('Laptop') ? 'custom laptop quote' : 'custom PC build');
+            const message = [`Hi ${customerName}, here's the proposed ${buildName || deviceDescription}:`];
             if (intendedUse) message.push(`For: ${intendedUse}`);
             message.push(
                 ...messageLines,
@@ -1221,6 +1276,7 @@
             let subtotal = 0;
             let costTotal = 0;
             allRows().forEach((row) => {
+                if (row.hidden) return;
                 const select = row.querySelector('.component-select');
                 const quantity = Number(row.querySelector('.component-quantity').value) || 0;
                 const priceInput = row.querySelector('.component-price');
@@ -1251,6 +1307,12 @@
 
         const setNames = () => {
             setBuildLabels();
+            builds.querySelectorAll('.pc-build').forEach((build, index) => {
+                build.querySelector('.build-device-type').name = `device_types[${index}]`;
+                build.querySelector('.laptop-brand').name = `device_details[${index}][brand]`;
+                build.querySelector('.laptop-model').name = `device_details[${index}][model]`;
+                build.querySelector('.laptop-specifications').name = `device_details[${index}][specifications]`;
+            });
             allRows().forEach((row, index) => {
                 row.querySelector('.component-select').name = `items[${index}][custom_pc_component_id]`;
                 row.querySelector('.component-quantity').name = `items[${index}][quantity]`;
@@ -1269,6 +1331,9 @@
             if (label) {
                 row.querySelector('.component-category').textContent = label;
                 row.querySelector('.component-type').value = type;
+                row.dataset.deviceComponent = type === 'laptop'
+                    ? 'laptop'
+                    : (type === 'peripheral' ? 'shared' : 'pc');
             }
         });
 
@@ -1616,6 +1681,12 @@
             const addComponent = event.target.closest('.add-component');
             if (addComponent) {
                 const row = template.content.firstElementChild.cloneNode(true);
+                const isLaptop = addComponent.closest('.pc-build').querySelector('.build-device-type').value === 'laptop';
+                if (isLaptop) {
+                    row.dataset.deviceComponent = 'shared';
+                    row.querySelector('.component-type').value = 'peripheral';
+                    row.querySelector('.component-category').textContent = 'Peripheral';
+                }
                 addComponent.closest('.pc-build').querySelector('.component-lines').appendChild(row);
                 setNames();
                 syncComponentSections();
@@ -1666,6 +1737,10 @@
 
         document.getElementById('add-pc-build').addEventListener('click', () => {
             const build = builds.querySelector('.pc-build').cloneNode(true);
+            build.querySelector('.build-device-type').value = 'pc';
+            build.querySelector('.laptop-brand').value = '';
+            build.querySelector('.laptop-model').value = '';
+            build.querySelector('.laptop-specifications').value = '';
             build.querySelector('.build-template-select').value = '';
             updateBuildTemplateGuidance(build);
             build.querySelectorAll('.component-line').forEach((row) => {
@@ -1682,12 +1757,18 @@
             });
             builds.appendChild(build);
             setNames();
+            setDeviceMode(build);
             syncComponentSections();
             updateCompatibility();
             updateEstimate();
         });
 
         builds.addEventListener('change', (event) => {
+            if (event.target.matches('.build-device-type')) {
+                setDeviceMode(event.target.closest('.pc-build'));
+                updateEstimate();
+                return;
+            }
             if (event.target.matches('.build-template-select')) {
                 updateBuildTemplateGuidance(event.target.closest('.pc-build'));
                 return;
@@ -1715,6 +1796,7 @@
             }
             updateEstimate();
         });
+        builds.querySelectorAll('.pc-build').forEach(setDeviceMode);
         form.addEventListener('submit', (event) => {
             if (event.submitter?.hasAttribute('data-save-build-draft')) {
                 setNames();
@@ -1722,7 +1804,7 @@
             }
 
             allRows().forEach((row) => {
-                if (!row.querySelector('.component-select').value) row.remove();
+                if (row.hidden || !row.querySelector('.component-select').value) row.remove();
             });
             for (const row of allRows()) {
                 const option = row.querySelector('.component-select').selectedOptions[0];

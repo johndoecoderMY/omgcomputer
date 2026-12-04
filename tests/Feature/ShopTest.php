@@ -637,7 +637,7 @@ class ShopTest extends TestCase
 
         $builder = $this->actingAs($staff)->get(route('shop.custom-pc-builder'))
             ->assertOk()
-            ->assertSee('Custom PC builder')
+            ->assertSee('Custom PC & laptop builder')
             ->assertSee('6.00%')
             ->assertSee('Build details')
             ->assertSee('Customer details')
@@ -671,7 +671,12 @@ class ShopTest extends TestCase
             ->assertSee('Cooling')
             ->assertSee('Operating system')
             ->assertSee('Software / Microsoft')
-            ->assertSee('Add another PC')
+            ->assertSee('Add another device')
+            ->assertSee('Laptop')
+            ->assertSee('Peripheral')
+            ->assertSee('laptop-brand', false)
+            ->assertSee('laptop-model', false)
+            ->assertSee('laptop-specifications', false)
             ->assertSee('Add component')
             ->assertSee('id="whatsapp-build-message"', false)
             ->assertSee('id="copy-whatsapp-message"', false)
@@ -707,7 +712,7 @@ class ShopTest extends TestCase
             'Bootstrap must load before the component picker script initializes.',
         );
         preg_match('/<tbody class="component-lines">(.*?)<\/tbody>/s', $pageContent, $componentLines);
-        $this->assertSame(10, preg_match_all('/<tr class="component-line">/', $componentLines[1] ?? ''));
+        $this->assertSame(12, preg_match_all('/<tr class="component-line"/', $componentLines[1] ?? ''));
         $this->actingAs($staff)->getJson(route('shop.custom-pc-builder.components', ['category' => 'gpu']))
             ->assertOk()
             ->assertJsonMissing(['name' => $outOfStockGpu->name]);
@@ -1503,6 +1508,69 @@ class ShopTest extends TestCase
             ->assertSee('Search name or SKU')
             ->assertSee('Part name')
             ->assertSee(route('shop.custom-pc-builder'), false);
+    }
+
+    public function test_custom_laptop_quote_saves_device_details_and_peripherals(): void
+    {
+        $staff = $this->staffUser();
+        $laptop = CustomPcComponent::query()->create([
+            'name' => 'ThinkPad E14 Gen 6',
+            'sku' => 'QUOTE-LAPTOP-E14-6',
+            'type' => 'laptop',
+            'description' => 'Brand: Lenovo'."\n".'Model: ThinkPad E14 Gen 6',
+        ]);
+        $peripheral = CustomPcComponent::query()->create([
+            'name' => 'USB-C docking station',
+            'sku' => 'QUOTE-LAPTOP-DOCK-1',
+            'type' => 'peripheral',
+        ]);
+
+        $this->actingAs($staff)->post(route('billing.store'), [
+            'custom_pc_build' => 1,
+            'type' => 'quotation',
+            'customer_name' => 'Laptop quote customer',
+            'customer_email' => 'laptop-quote@example.test',
+            'issue_date' => now()->toDateString(),
+            'tax_rate' => 0,
+            'notes' => 'Laptop bundle',
+            'device_types' => ['laptop'],
+            'device_details' => [[
+                'brand' => 'Lenovo',
+                'model' => 'ThinkPad E14 Gen 6',
+                'specifications' => '16 GB RAM, 512 GB SSD',
+            ]],
+            'items' => [
+                [
+                    'custom_pc_component_id' => $laptop->id,
+                    'quantity' => 1,
+                    'unit_cost' => 1800,
+                    'unit_price' => 2400,
+                    'component_type' => 'laptop',
+                    'build_group' => '1',
+                ],
+                [
+                    'custom_pc_component_id' => $peripheral->id,
+                    'quantity' => 1,
+                    'unit_cost' => 200,
+                    'unit_price' => 300,
+                    'component_type' => 'peripheral',
+                    'build_group' => '1',
+                ],
+            ],
+        ])->assertSessionHasNoErrors();
+
+        $quote = BillingDocument::query()->where('customer_email', 'laptop-quote@example.test')->firstOrFail();
+        $this->assertStringContainsString('Brand: Lenovo', $quote->notes);
+        $this->assertStringContainsString('Model: ThinkPad E14 Gen 6', $quote->notes);
+        $this->assertStringContainsString('Specifications: 16 GB RAM, 512 GB SSD', $quote->notes);
+        $this->assertDatabaseHas('billing_document_items', [
+            'billing_document_id' => $quote->id,
+            'custom_pc_component_id' => $laptop->id,
+        ]);
+        $this->assertDatabaseHas('billing_document_items', [
+            'billing_document_id' => $quote->id,
+            'custom_pc_component_id' => $peripheral->id,
+        ]);
     }
 
     public function test_custom_pc_quote_can_use_zero_stock_catalog_part_with_manual_rm_price(): void

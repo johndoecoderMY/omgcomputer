@@ -12,6 +12,11 @@
                         <div class="display-5 text-success mb-3"><span class="bi bi-check-circle"></span></div>
                         <h1 class="h3">{{ __('Quotation accepted') }}</h1>
                         <p class="text-body-secondary">{{ __('Thank you. Your acceptance has been recorded.') }}</p>
+                        @if ($document->client_signoff_name)
+                            <p>Signed by <strong>{{ $document->client_signoff_name }}</strong>
+                                @if ($document->client_signoff_at) on {{ $document->client_signoff_at->format('M j, Y g:i A') }}@endif.
+                            </p>
+                        @endif
                         @if ($invoiceEmailSent)
                             <p>{{ __('Invoice :number was created and emailed to you.', ['number' => $document->number]) }}</p>
                         @else

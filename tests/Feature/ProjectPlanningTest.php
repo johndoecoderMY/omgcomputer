@@ -24,11 +24,11 @@ class ProjectPlanningTest extends TestCase
         $project = Project::query()->create(['name' => 'Procurement platform']);
         $this->actingAs($admin);
 
-        $this->get(route('projects.planning', $project))
+        $planningResponse = $this->get(route('projects.planning', $project))
             ->assertOk()
             ->assertSee('<li class="breadcrumb-item"><a href="'.route('projects.index').'">Projects</a></li>', false)
             ->assertSee('<li class="breadcrumb-item"><a href="'.route('projects.show', $project).'">Procurement platform</a></li>', false)
-            ->assertSee('<li class="breadcrumb-item active" aria-current="page">Planning</li>', false)
+            ->assertSee('<li class="breadcrumb-item active" aria-current="page">Plan &amp; build</li>', false)
             ->assertSee('<form method="POST" action="'.route('projects.export', $project).'" target="_blank">', false)
             ->assertSee('name="sections[]" value="planning"', false)
             ->assertSee('Export planning PDF')
@@ -38,6 +38,12 @@ class ProjectPlanningTest extends TestCase
             ->assertSee('data-project-ajax-root', false)
             ->assertSee('data-project-ajax-modal-body', false)
             ->assertSee('Project brief')
+            ->assertSee('Awaiting client approval')
+            ->assertSee('Development')
+            ->assertSee('Client review')
+            ->assertSee('Project progress')
+            ->assertSee('Stage 1 of 8')
+            ->assertSee('aria-current="step"', false)
             ->assertSee('id="edit-project-brief-modal"', false)
             ->assertSee('Requirements')
             ->assertSee('data-bs-target="#create-requirement-modal"', false)
@@ -51,6 +57,10 @@ class ProjectPlanningTest extends TestCase
             ->assertSee('Modules and features')
             ->assertSee('Roadmap and milestones')
             ->assertSee('Testing and issues');
+        $this->assertSame(4, substr_count($planningResponse->getContent(), 'data-project-overview-stat'));
+        $planningResponse->assertSee('Planning')
+            ->assertSee('0 requirements')
+            ->assertSee('0 modules · 0 features');
 
         $this->put(route('projects.planning.overview.update', $project), [
             'business_background' => 'Centralize supplier purchasing.',
@@ -181,6 +191,14 @@ class ProjectPlanningTest extends TestCase
             'sections' => ['planning'],
             'flowchart_mode' => 'all',
         ])->assertOk()->assertHeader('Content-Type', 'application/pdf');
+
+        $this->put(route('projects.planning.overview.update', $project), [
+            'planning_status' => 'development',
+        ])->assertSessionHasNoErrors();
+        $this->assertSame('development', $project->fresh()->planning_status);
+        $this->get(route('projects.planning', $project))
+            ->assertOk()
+            ->assertSee('Development');
     }
 
     public function test_planning_references_cannot_be_linked_across_projects_and_milestone_cycles_are_rejected(): void

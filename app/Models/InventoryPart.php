@@ -34,6 +34,7 @@ class InventoryPart extends Model
         'software' => 'Software / Microsoft',
         'peripheral' => 'Peripheral',
         'ready_built_pc' => 'Ready-built PC',
+        'laptop' => 'Laptop',
         'other' => 'Other',
     ];
 

@@ -1,13 +1,13 @@
 @extends('layouts.app')
 
-@section('title', 'Planning · '.$project->name)
+@section('title', 'Plan & build · '.$project->name)
 
 @section('content')
 <div class="container-fluid py-3 project-planning" data-project-ajax-root>
-    <x-page-header eyebrow="Project planning" :title="$project->name"
+    <x-page-header eyebrow="Project workspace" :title="$project->name"
         description="Define the project brief, requirements, modules, delivery milestones, and validation plan."
-        :breadcrumbs="[['label' => $project->name, 'url' => route('projects.show', $project)], ['label' => 'Planning']]"
-        :back-url="route('projects.show', $project)" back-label="Back to project">
+        :breadcrumbs="[['label' => $project->name, 'url' => route('projects.show', $project)], ['label' => 'Plan & build']]"
+        :back-url="route('projects.show', $project)" back-label="Project overview">
         <x-slot:actions>
             <form method="POST" action="{{ route('projects.export', $project) }}" target="_blank">
                 @csrf
@@ -20,6 +20,8 @@
         </x-slot:actions>
     </x-page-header>
 
+    @include('projects._workspace-nav', ['project' => $project, 'active' => 'planning'])
+
     @if (session('success'))
         <div class="alert alert-success" role="status">{{ session('success') }}</div>
     @endif
@@ -30,16 +32,20 @@
         </div>
     @endif
 
-    <div class="row g-3 mb-4">
+    @include('projects._status-tracker', ['project' => $project])
+
+    @php
+        $projectFeatureCount = $modules->sum(fn ($module) => $module->features->count());
+    @endphp
+    <div class="row g-3 mb-4" role="group" aria-label="Project summary">
         @foreach ([
-            ['Status', ucfirst(str_replace('_', ' ', $project->planning_status)), 'bi-flag', '#planning-brief-heading', 'text-primary'],
-            ['Requirements', $requirements->count(), 'bi-list-check', '#planning-requirements-heading', 'text-body'],
-            ['Modules & features', $modules->count().' modules · '.$modules->sum(fn ($module) => $module->features->count()).' features', 'bi-boxes', '#planning-modules-heading', 'text-body'],
-            ['Milestones', $milestones->count(), 'bi-signpost-split', '#planning-roadmap-heading', 'text-body'],
-            ['Health', $projectHealth, 'bi-heart-pulse', '#planning-quality-heading', $projectHealth === 'At risk' ? 'text-danger' : 'text-success'],
-        ] as [$label, $value, $icon, $target, $color])
-            <div class="{{ $loop->last ? 'col-12 col-lg' : 'col-6 col-lg' }}">
-                <a class="card h-100 text-decoration-none text-reset" href="{{ $target }}">
+            ['Status', $project->planning_status_label, 'bi-flag', '#planning-brief-heading', 'text-primary', null],
+            ['Planning', $requirements->count().' requirements', 'bi-diagram-3', '#planning-requirements-heading', 'text-body', $modules->count().' modules · '.$projectFeatureCount.' features'],
+            ['Milestones', $milestones->count(), 'bi-signpost-split', '#planning-roadmap-heading', 'text-body', null],
+            ['Health', $projectHealth, 'bi-heart-pulse', '#planning-quality-heading', $projectHealth === 'At risk' ? 'text-danger' : 'text-success', null],
+        ] as [$label, $value, $icon, $target, $color, $detail])
+            <div class="col-6 col-lg">
+                <a class="card h-100 text-decoration-none text-reset" href="{{ $target }}" data-project-overview-stat>
                     <div class="card-body d-flex align-items-start gap-3">
                         <span class="d-inline-flex align-items-center justify-content-center rounded-circle bg-primary-subtle text-primary p-2" aria-hidden="true">
                             <i class="bi {{ $icon }}"></i>
@@ -47,6 +53,9 @@
                         <div class="min-w-0">
                             <div class="small text-body-secondary text-uppercase fw-semibold">{{ $label }}</div>
                             <div class="fw-semibold {{ $color }}">{{ $value }}</div>
+                            @if ($detail)
+                                <div class="small text-body-secondary">{{ $detail }}</div>
+                            @endif
                         </div>
                     </div>
                 </a>
@@ -68,7 +77,7 @@
         <div class="card-body">
             <div class="row g-3">
                 @foreach ([
-                    ['Status', ucfirst(str_replace('_', ' ', $project->planning_status)), 'bi-flag'],
+                    ['Status', $project->planning_status_label, 'bi-flag'],
                     ['Start date', $project->start_date?->format('M j, Y') ?? 'Not set', 'bi-calendar-event'],
                     ['Target end', $project->target_end_date?->format('M j, Y') ?? 'Not set', 'bi-calendar-check'],
                     ['Budget', $project->budget !== null ? 'RM '.number_format((float) $project->budget, 2) : 'Not set', 'bi-cash'],
@@ -137,7 +146,7 @@
                             <div class="col-md-6">
                                 <label class="form-label" for="planning_status">Project status</label>
                                 <select class="form-select" id="planning_status" name="planning_status" required>
-                                    @foreach (['draft' => 'Draft', 'planning' => 'Planning', 'active' => 'Active', 'on_hold' => 'On hold', 'completed' => 'Completed', 'cancelled' => 'Cancelled'] as $value => $label)
+                                    @foreach (\App\Models\Project::PLANNING_STATUSES as $value => $label)
                                         <option value="{{ $value }}" @selected(($restoreBrief ? old('planning_status', $project->planning_status) : $project->planning_status) === $value)>{{ $label }}</option>
                                     @endforeach
                                 </select>

@@ -14,7 +14,9 @@ class BillingDocument extends Model
         'repair_ticket_id', 'project_id', 'customer_phone', 'customer_address', 'issue_date', 'due_date', 'subtotal', 'discount_amount',
         'tax_rate', 'tax_amount', 'total', 'paid_amount', 'notes', 'project_scope',
         'included_revision_rounds', 'project_due_date', 'payment_terms',
+        'project_proposal', 'project_payment_methods', 'project_maintenance_terms',
         'guest_payment_token_hash', 'guest_payment_link_expires_at',
+        'requires_client_signoff', 'client_signoff_name', 'client_signoff_user_id', 'client_signoff_at',
     ];
 
     protected static function booted(): void
@@ -45,7 +47,10 @@ class BillingDocument extends Model
             'project_due_date' => 'date',
             'guest_payment_token_encrypted' => 'encrypted',
             'guest_payment_link_expires_at' => 'datetime',
+            'requires_client_signoff' => 'boolean',
+            'client_signoff_at' => 'datetime',
             'included_revision_rounds' => 'integer',
+            'project_payment_methods' => 'array',
             'subtotal' => 'decimal:2',
             'discount_amount' => 'decimal:2',
             'tax_rate' => 'decimal:2',
@@ -100,6 +105,11 @@ class BillingDocument extends Model
     public function project(): BelongsTo
     {
         return $this->belongsTo(Project::class);
+    }
+
+    public function clientSignoffUser(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'client_signoff_user_id');
     }
 
     public function getBalanceAttribute(): float

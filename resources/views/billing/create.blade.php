@@ -2,7 +2,30 @@
 
 @section('title', $editing ? 'Edit Draft' : 'Create Billing Document')
 
+@push('styles')
+    <style>
+        [contenteditable][data-placeholder]:empty::before {
+            color: var(--falcon-gray-600);
+            content: attr(data-placeholder);
+            pointer-events: none;
+        }
+    </style>
+@endpush
+
 @section('content')
+@php
+    $projectScopeHtml = app(\App\Support\RepairTicketIssueSanitizer::class)
+        ->sanitize((string) old('project_scope', $document->project_scope ?? ''));
+    $existingMaintenanceTerms = (string) old('project_maintenance_terms', $document->project_maintenance_terms ?? '');
+    $maintenancePlan = old('maintenance_plan', $existingMaintenanceTerms !== '' ? 'custom' : 'none');
+    $existingPaymentTerms = (string) old('payment_terms', $document->payment_terms ?? '');
+    $paymentScheduleMode = old('payment_schedule_mode', $existingPaymentTerms !== '' ? 'custom' : 'builder');
+    $paymentMilestones = old('payment_milestones');
+    if (! is_array($paymentMilestones) || $paymentMilestones === []) {
+        $paymentMilestones = [['stage' => 'Deposit', 'amount_type' => 'percent', 'amount' => '', 'due_date' => '']];
+    }
+    $paymentMilestones = array_slice($paymentMilestones, 0, 10);
+@endphp
 <div class="container-fluid py-3" data-project-ajax-root>
     <x-page-header eyebrow="Billing" :title="$editing ? (($document->status === 'rejected' ? 'Edit rejected quotation ' : 'Edit draft ') . $document->number) : 'Create ' . $type" :back-url="$editing ? route('billing.documents.show', $document) : ($project ? route('projects.show', $project) : route('billing.index'))" :back-label="$editing ? 'Back to document' : ($project ? 'Back to project' : 'Back to billing')" />
     @if (session('info'))<div class="alert alert-info">{{ session('info') }}</div>@endif
@@ -73,13 +96,47 @@
             <div class="col-md-3"><label class="form-label" for="issue_date">Issue date</label><input class="form-control" id="issue_date" name="issue_date" type="date" value="{{ old('issue_date', $document->issue_date?->format('Y-m-d') ?? now('Asia/Kuala_Lumpur')->toDateString()) }}" required></div>
             <div class="col-md-3"><label class="form-label" for="due_date">Due date</label><input class="form-control" id="due_date" name="due_date" type="date" value="{{ old('due_date', $document->due_date?->format('Y-m-d')) }}">@if ($project && $type !== 'invoice')<div class="form-text">Quotation/payment date, separate from the project target date.</div>@endif</div>
         </div></div>
+        @if ($type === 'quotation')
+            <div class="card mb-3">
+                <div class="card-body">
+                    <div class="form-check">
+                        <input class="form-check-input" id="requires_client_signoff" name="requires_client_signoff"
+                            type="checkbox" value="1" @checked((bool) old('requires_client_signoff', $document->requires_client_signoff ?? false))
+                            data-offline-draft-field="requires_client_signoff">
+                        <label class="form-check-label fw-semibold" for="requires_client_signoff">Require client sign-off before converting to an invoice</label>
+                    </div>
+                    <div class="form-text ms-4">Optional and off by default. Useful for B2B approval: the client confirms with their name, and the system records the account (if signed in) and date. This is an approval record, not a certified digital-signature service.</div>
+                </div>
+            </div>
+        @endif
         @if ($project && $type !== 'invoice')
             <div class="card mb-3">
                 <div class="card-header fw-semibold">Project scope and terms</div>
                 <div class="card-body row g-3">
                     <div class="col-12">
-                        <label class="form-label" for="project_scope">Included scope</label>
-                        <textarea class="form-control" id="project_scope" name="project_scope" rows="3" maxlength="5000" placeholder="List the agreed pages, features, and deliverables.">{{ old('project_scope', $document->project_scope) }}</textarea>
+                        <label class="form-label" for="project_proposal">{{ __('billing.project_terms.proposal') }}</label>
+                        <textarea class="form-control" id="project_proposal" name="project_proposal" rows="4" maxlength="5000" placeholder="{{ __('billing.project_terms.proposal_placeholder') }}">{{ old('project_proposal', $document->project_proposal ?: $project?->proposed_solution) }}</textarea>
+                        <div class="form-text">{{ __('billing.project_terms.proposal_help') }} {{ __('billing.project_terms.proposal_quotation_note') }}</div>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label" id="project_scope_label" for="project_scope_editor">Included scope</label>
+                        <div class="border rounded-2" data-project-scope-editor>
+                            <div class="d-flex flex-wrap gap-1 border-bottom p-2" role="toolbar" aria-label="Included scope formatting">
+                                <button class="btn btn-sm btn-light border" type="button" data-project-scope-command="bold" aria-label="Bold" title="Bold"><span class="bi bi-type-bold" aria-hidden="true"></span></button>
+                                <button class="btn btn-sm btn-light border" type="button" data-project-scope-command="italic" aria-label="Italic" title="Italic"><span class="bi bi-type-italic" aria-hidden="true"></span></button>
+                                <span class="vr mx-1"></span>
+                                <button class="btn btn-sm btn-light border" type="button" data-project-scope-command="insertUnorderedList" aria-label="Bulleted list" title="Bulleted list"><span class="bi bi-list-ul" aria-hidden="true"></span></button>
+                                <button class="btn btn-sm btn-light border" type="button" data-project-scope-command="insertOrderedList" aria-label="Numbered list" title="Numbered list"><span class="bi bi-list-ol" aria-hidden="true"></span></button>
+                                <button class="btn btn-sm btn-light border ms-auto" type="button" data-project-scope-command="removeFormat" aria-label="Clear formatting" title="Clear formatting"><span class="bi bi-eraser" aria-hidden="true"></span></button>
+                            </div>
+                            <div class="form-control border-0 rounded-0 p-3" id="project_scope_editor" contenteditable="true" role="textbox" aria-labelledby="project_scope_label" aria-multiline="true" aria-describedby="project-scope-help project-scope-count" data-placeholder="List the agreed pages, features, and deliverables..." data-offline-draft-editor-for="project_scope" style="min-height: 8rem;">{!! $projectScopeHtml !!}</div>
+                        </div>
+                        <textarea class="d-none" id="project_scope" name="project_scope" maxlength="20000" aria-hidden="true" tabindex="-1" data-offline-draft-field="project_scope">{{ old('project_scope', $document->project_scope) }}</textarea>
+                        <div class="d-flex justify-content-between gap-3 mt-1">
+                            <div class="form-text" id="project-scope-help">Be specific about included deliverables. Additional requirements can be quoted separately.</div>
+                            <div class="form-text text-nowrap" id="project-scope-count" aria-live="polite">0 / 5000</div>
+                        </div>
+                        <div class="invalid-feedback" data-project-scope-error></div>
                         <div class="form-text">Be specific about included deliverables. Additional requirements can be quoted separately.</div>
                     </div>
                     <div class="col-md-4">
@@ -92,14 +149,110 @@
                         <input class="form-control" id="project_due_date" name="project_due_date" type="date" value="{{ old('project_due_date', $document->project_due_date?->format('Y-m-d')) }}">
                         <div class="form-text">Starts after agreed initial payment and receipt of required content/access.</div>
                     </div>
-                    <div class="col-md-4">
+                    <div class="col-12">
                         <label class="form-label" for="payment_terms">Payment schedule</label>
-                        <textarea class="form-control" id="payment_terms" name="payment_terms" rows="2" maxlength="5000" placeholder="Enter the agreed deposit and milestone payments.">{{ old('payment_terms', $document->payment_terms) }}</textarea>
-                        <div class="form-text">If left blank, the quotation says payment schedule is to be agreed before work starts.</div>
+                        <select class="form-select mb-2" id="payment_schedule_mode" name="payment_schedule_mode" data-offline-draft-field="payment_schedule_mode">
+                            <option value="builder" @selected($paymentScheduleMode === 'builder')>Build a milestone schedule</option>
+                            <option value="custom" @selected($paymentScheduleMode === 'custom')>Use custom wording</option>
+                        </select>
+                        <div data-payment-schedule-builder>
+                            <div class="form-text mb-2">Add each deposit or milestone. Choose its amount and use the calendar for a fixed due date, or describe the trigger in the milestone name.</div>
+                            <div class="d-grid gap-2" id="payment-milestones">
+                                @foreach ($paymentMilestones as $index => $milestone)
+                                    <div class="border rounded p-2" data-payment-milestone>
+                                        <div class="row g-2 align-items-end">
+                                            <div class="col-md-3">
+                                                <label class="form-label">Milestone / due when</label>
+                                                <input class="form-control" name="payment_milestones[{{ $index }}][stage]" value="{{ $milestone['stage'] ?? '' }}" placeholder="e.g. Deposit or after design approval" maxlength="100" data-payment-field="stage" data-offline-draft-field="payment_milestones[{{ $index }}][stage]">
+                                            </div>
+                                            <div class="col-md-2">
+                                                <label class="form-label">Amount</label>
+                                                <div class="input-group">
+                                                    <input class="form-control" name="payment_milestones[{{ $index }}][amount]" type="number" min="0" step="0.01" value="{{ $milestone['amount'] ?? '' }}" aria-label="Milestone amount" data-payment-field="amount" data-offline-draft-field="payment_milestones[{{ $index }}][amount]">
+                                                    <select class="form-select" name="payment_milestones[{{ $index }}][amount_type]" aria-label="Amount type" data-payment-field="amount_type" data-offline-draft-field="payment_milestones[{{ $index }}][amount_type]">
+                                                        <option value="percent" @selected(($milestone['amount_type'] ?? 'percent') === 'percent')>%</option>
+                                                        <option value="fixed" @selected(($milestone['amount_type'] ?? 'percent') === 'fixed')>RM</option>
+                                                    </select>
+                                                </div>
+                                            </div>
+                                            <div class="col-md-3">
+                                                <label class="form-label">Due date (optional)</label>
+                                                <input class="form-control" name="payment_milestones[{{ $index }}][due_date]" type="date" value="{{ $milestone['due_date'] ?? '' }}" data-payment-field="due_date" data-offline-draft-field="payment_milestones[{{ $index }}][due_date]">
+                                            </div>
+                                            <div class="col-md-3">
+                                                <label class="form-label">Payment method</label>
+                                                <select class="form-select" name="payment_milestones[{{ $index }}][payment_method]" data-payment-field="payment_method" data-offline-draft-field="payment_milestones[{{ $index }}][payment_method]">
+                                                    <option value="">Choose later</option>
+                                                    @foreach (\App\Models\BillingPayment::METHODS as $method)
+                                                        <option value="{{ $method }}" @selected(($milestone['payment_method'] ?? '') === $method)>{{ __('billing.pdf.payment_method_'.$method) }}</option>
+                                                    @endforeach
+                                                </select>
+                                            </div>
+                                            <div class="col-md-1">
+                                                <button class="btn btn-outline-danger w-100" type="button" data-remove-payment-milestone aria-label="Remove payment milestone"><span class="bi bi-trash" aria-hidden="true"></span></button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                @endforeach
+                            </div>
+                            <button class="btn btn-sm btn-outline-primary mt-2" type="button" id="add-payment-milestone"><span class="bi bi-plus me-1" aria-hidden="true"></span>Add milestone</button>
+                        </div>
+                        <textarea class="form-control mt-2" id="payment_terms" name="payment_terms" rows="3" maxlength="5000" data-offline-draft-field="payment_terms">{{ $existingPaymentTerms }}</textarea>
+                        <div class="form-text" data-payment-schedule-help>Review the generated schedule here. Choose custom wording to edit it directly.</div>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="project_payment_methods">{{ __('billing.project_terms.payment_methods') }}</label>
+                        <select class="form-select" id="project_payment_methods" name="project_payment_methods[]" multiple>
+                            @foreach (\App\Models\BillingPayment::METHODS as $method)
+                                <option value="{{ $method }}" @selected(in_array($method, old('project_payment_methods', $document->project_payment_methods ?? []), true))>
+                                    {{ __('billing.pdf.payment_method_'.$method) }}
+                                </option>
+                            @endforeach
+                        </select>
+                        <div class="form-text">{{ __('billing.project_terms.payment_methods_help') }} Methods selected for milestones are added automatically.</div>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label" for="maintenance_plan">{{ __('billing.project_terms.maintenance') }}</label>
+                        <select class="form-select" id="maintenance_plan" name="maintenance_plan" data-offline-draft-field="maintenance_plan">
+                            <option value="none" @selected($maintenancePlan === 'none')>Not included - quote additional maintenance separately</option>
+                            <option value="optional" @selected($maintenancePlan === 'optional')>Optional paid maintenance</option>
+                            <option value="included" @selected($maintenancePlan === 'included')>Included in the project fee</option>
+                            <option value="custom" @selected($maintenancePlan === 'custom')>Use custom wording</option>
+                        </select>
+                        <div class="form-text">Choose a plan, then add only the details that apply. The final wording is shown below.</div>
+                    </div>
+                    <div class="col-md-4 d-none" data-maintenance-fee-fields>
+                        <label class="form-label" for="maintenance_fee">Maintenance fee (RM)</label>
+                        <input class="form-control" id="maintenance_fee" name="maintenance_fee" type="number" min="0" step="0.01" value="{{ old('maintenance_fee') }}" data-offline-draft-field="maintenance_fee">
+                    </div>
+                    <div class="col-md-4 d-none" data-maintenance-fee-fields>
+                        <label class="form-label" for="maintenance_frequency">Billing frequency</label>
+                        <select class="form-select" id="maintenance_frequency" name="maintenance_frequency" data-offline-draft-field="maintenance_frequency">
+                            <option value="month" @selected(old('maintenance_frequency', 'month') === 'month')>Per month</option>
+                            <option value="year" @selected(old('maintenance_frequency') === 'year')>Per year</option>
+                            <option value="one-time" @selected(old('maintenance_frequency') === 'one-time')>One-time fee</option>
+                        </select>
+                    </div>
+                    <div class="col-12 d-none" data-maintenance-detail-fields>
+                        <label class="form-label" for="maintenance_scope">Support included</label>
+                        <textarea class="form-control" id="maintenance_scope" name="maintenance_scope" rows="2" maxlength="2000" placeholder="e.g. Security updates, backups, and uptime monitoring" data-offline-draft-field="maintenance_scope">{{ old('maintenance_scope') }}</textarea>
+                    </div>
+                    <div class="col-md-6 d-none" data-maintenance-detail-fields>
+                        <label class="form-label" for="maintenance_response">Response time or support hours</label>
+                        <input class="form-control" id="maintenance_response" name="maintenance_response" maxlength="500" placeholder="e.g. Response within 1 business day, Monday-Friday" value="{{ old('maintenance_response') }}" data-offline-draft-field="maintenance_response">
+                    </div>
+                    <div class="col-md-6 d-none" data-maintenance-detail-fields>
+                        <label class="form-label" for="maintenance_exclusions">Exclusions</label>
+                        <input class="form-control" id="maintenance_exclusions" name="maintenance_exclusions" maxlength="1000" placeholder="e.g. New features, third-party fees, and client-caused outages" value="{{ old('maintenance_exclusions') }}" data-offline-draft-field="maintenance_exclusions">
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label" for="project_maintenance_terms">Quotation wording</label>
+                        <textarea class="form-control" id="project_maintenance_terms" name="project_maintenance_terms" rows="3" maxlength="5000" data-offline-draft-field="project_maintenance_terms">{{ $existingMaintenanceTerms }}</textarea>
+                        <div class="form-text" data-maintenance-preview-help>Generated from your selections. Choose custom wording to edit this text directly.</div>
                     </div>
                     <div class="col-12">
                         <div class="alert alert-info mb-0">
-                            The quotation will also state that client delays can move the target date, additional work may cost extra, hosting/domain/maintenance are excluded unless listed, and final handover follows payment of the agreed balance.
+                            {{ __('billing.project_terms.contract_notice') }}
                         </div>
                     </div>
                 </div>
@@ -175,6 +328,225 @@
     </form>
 <script>
 const initializeBillingCreateForm = () => {
+(() => {
+    const form = document.querySelector('form[data-offline-draft="billing-document"]');
+    const mode = document.getElementById('payment_schedule_mode');
+    const builder = document.querySelector('[data-payment-schedule-builder]');
+    const rows = document.getElementById('payment-milestones');
+    const addButton = document.getElementById('add-payment-milestone');
+    const terms = document.getElementById('payment_terms');
+    const help = document.querySelector('[data-payment-schedule-help]');
+    const acceptedMethods = document.getElementById('project_payment_methods');
+
+    if (!form || !mode || !builder || !rows || !addButton || !terms || !help || !acceptedMethods) return;
+
+    const updatePaymentTerms = () => {
+        const isCustom = mode.value === 'custom';
+        builder.classList.toggle('d-none', isCustom);
+        terms.readOnly = !isCustom;
+        if (isCustom) {
+            help.textContent = 'Custom payment wording is saved as entered.';
+            return;
+        }
+
+        const milestones = [...rows.querySelectorAll('[data-payment-milestone]')].map((row, index) => {
+            const stage = row.querySelector('[data-payment-field="stage"]').value.trim() || `Payment ${index + 1}`;
+            const amount = row.querySelector('[data-payment-field="amount"]').value;
+            const amountType = row.querySelector('[data-payment-field="amount_type"]').value;
+            const dueDate = row.querySelector('[data-payment-field="due_date"]').value;
+            const paymentMethod = row.querySelector('[data-payment-field="payment_method"]');
+            const details = [];
+
+            if (amount !== '') {
+                const numericAmount = Number(amount).toLocaleString(undefined, {
+                    minimumFractionDigits: amountType === 'fixed' ? 2 : 0,
+                    maximumFractionDigits: 2,
+                });
+                details.push(amountType === 'fixed' ? `RM ${numericAmount}` : `${numericAmount}%`);
+            }
+            if (dueDate) {
+                const date = new Date(`${dueDate}T00:00:00`).toLocaleDateString(undefined, {
+                    day: 'numeric',
+                    month: 'short',
+                    year: 'numeric',
+                });
+                details.push(`due ${date}`);
+            }
+            if (paymentMethod.value) details.push(`via ${paymentMethod.selectedOptions[0].textContent.trim()}`);
+
+            return details.length ? `${stage}: ${details.join(', ')}` : '';
+        }).filter(Boolean);
+
+        const selectedMethods = new Set(
+            [...rows.querySelectorAll('[data-payment-field="payment_method"]')]
+                .map((select) => select.value)
+                .filter(Boolean),
+        );
+        [...acceptedMethods.options].forEach((option) => {
+            if (selectedMethods.has(option.value)) option.selected = true;
+        });
+        terms.value = milestones.length ? `Payment schedule:\n${milestones.join('\n')}` : '';
+        help.textContent = 'Review the generated schedule here. Choose custom wording to edit it directly.';
+    };
+
+    const renumberRows = () => {
+        const milestoneRows = [...rows.querySelectorAll('[data-payment-milestone]')];
+        milestoneRows.forEach((row, index) => {
+            row.querySelectorAll('[data-payment-field]').forEach((field) => {
+                const name = `payment_milestones[${index}][${field.dataset.paymentField}]`;
+                field.name = name;
+                field.dataset.offlineDraftField = name;
+            });
+            row.querySelector('[data-remove-payment-milestone]').disabled = milestoneRows.length === 1;
+        });
+        addButton.disabled = milestoneRows.length >= 10;
+    };
+
+    addButton.addEventListener('click', () => {
+        if (rows.querySelectorAll('[data-payment-milestone]').length >= 10) return;
+        const row = rows.querySelector('[data-payment-milestone]').cloneNode(true);
+        row.querySelectorAll('input').forEach((field) => { field.value = ''; });
+        row.querySelector('[data-payment-field="stage"]').value = `Milestone ${rows.querySelectorAll('[data-payment-milestone]').length + 1}`;
+        row.querySelector('[data-payment-field="amount_type"]').value = 'percent';
+        row.querySelector('[data-payment-field="payment_method"]').value = '';
+        rows.append(row);
+        renumberRows();
+        updatePaymentTerms();
+    });
+
+    rows.addEventListener('click', (event) => {
+        const removeButton = event.target.closest('[data-remove-payment-milestone]');
+        if (!removeButton || rows.querySelectorAll('[data-payment-milestone]').length <= 1) return;
+        removeButton.closest('[data-payment-milestone]').remove();
+        renumberRows();
+        updatePaymentTerms();
+    });
+    rows.addEventListener('input', updatePaymentTerms);
+    rows.addEventListener('change', (event) => {
+        if (event.target.matches('[data-payment-field="amount_type"]')) {
+            const amount = event.target.closest('[data-payment-milestone]').querySelector('[data-payment-field="amount"]');
+            amount.max = event.target.value === 'percent' ? '100' : '9999999999.99';
+        }
+        updatePaymentTerms();
+    });
+    mode.addEventListener('change', updatePaymentTerms);
+    form.addEventListener('submit', updatePaymentTerms);
+    renumberRows();
+    rows.querySelectorAll('[data-payment-milestone]').forEach((row) => {
+        const amountType = row.querySelector('[data-payment-field="amount_type"]').value;
+        row.querySelector('[data-payment-field="amount"]').max = amountType === 'percent' ? '100' : '9999999999.99';
+    });
+    updatePaymentTerms();
+})();
+
+(() => {
+    const form = document.querySelector('form[data-offline-draft="billing-document"]');
+    const plan = document.getElementById('maintenance_plan');
+    const terms = document.getElementById('project_maintenance_terms');
+    const fee = document.getElementById('maintenance_fee');
+    const frequency = document.getElementById('maintenance_frequency');
+    const supportScope = document.getElementById('maintenance_scope');
+    const response = document.getElementById('maintenance_response');
+    const exclusions = document.getElementById('maintenance_exclusions');
+    const previewHelp = document.querySelector('[data-maintenance-preview-help]');
+
+    if (!form || !plan || !terms || !fee || !frequency || !supportScope || !response || !exclusions || !previewHelp) return;
+
+    const feeFields = form.querySelectorAll('[data-maintenance-fee-fields]');
+    const detailFields = form.querySelectorAll('[data-maintenance-detail-fields]');
+    const updateMaintenanceTerms = () => {
+        const mode = plan.value;
+        const isCustom = mode === 'custom';
+        const hasMaintenance = mode === 'optional' || mode === 'included';
+        feeFields.forEach((field) => field.classList.toggle('d-none', mode !== 'optional'));
+        detailFields.forEach((field) => field.classList.toggle('d-none', !hasMaintenance));
+        fee.required = mode === 'optional';
+        terms.readOnly = !isCustom;
+        if (isCustom) {
+            previewHelp.textContent = 'Custom wording is saved as entered and included in the quotation.';
+            return;
+        }
+
+        const lines = [];
+        if (mode === 'none') {
+            lines.push('Ongoing maintenance and support are not included. Additional maintenance can be quoted separately.');
+        } else if (mode === 'optional') {
+            const amount = fee.value === '' ? '' : `RM${Number(fee.value).toFixed(2)}`;
+            const period = frequency.value === 'one-time' ? 'as a one-time fee' : `per ${frequency.value}`;
+            lines.push(amount ? `Optional maintenance is available for ${amount} ${period}.` : 'Optional paid maintenance is available; confirm the fee before accepting this quotation.');
+        } else {
+            lines.push('Maintenance and support are included in the project fee.');
+        }
+        if (hasMaintenance && supportScope.value.trim()) lines.push(`Support includes: ${supportScope.value.trim()}`);
+        if (hasMaintenance && response.value.trim()) lines.push(`Response time/support hours: ${response.value.trim()}`);
+        if (hasMaintenance && exclusions.value.trim()) lines.push(`Exclusions: ${exclusions.value.trim()}`);
+
+        terms.value = lines.join('\n');
+        previewHelp.textContent = 'Generated from your selections. Choose custom wording to edit this text directly.';
+    };
+
+    plan.addEventListener('change', updateMaintenanceTerms);
+    [fee, frequency, supportScope, response, exclusions].forEach((field) => {
+        field.addEventListener('input', updateMaintenanceTerms);
+        field.addEventListener('change', updateMaintenanceTerms);
+    });
+    form.addEventListener('submit', (event) => {
+        updateMaintenanceTerms();
+        if (plan.value === 'optional' && !fee.value) {
+            event.preventDefault();
+            fee.focus();
+            fee.reportValidity();
+        }
+    });
+    updateMaintenanceTerms();
+})();
+
+(() => {
+    const form = document.querySelector('form[data-offline-draft="billing-document"]');
+    const textarea = document.getElementById('project_scope');
+    const editor = document.querySelector('[data-project-scope-editor]');
+    const editable = document.getElementById('project_scope_editor');
+    const counter = document.getElementById('project-scope-count');
+    const errorMessage = document.querySelector('[data-project-scope-error]');
+
+    if (!form || !textarea || !editor || !editable || !counter || !errorMessage) return;
+
+    const characterCount = () => [...editable.innerText].length;
+    const syncScope = () => {
+        textarea.value = editable.innerHTML;
+        const count = characterCount();
+        counter.textContent = `${count} / 5000`;
+        counter.classList.toggle('text-danger', count > 5000);
+        errorMessage.textContent = count > 5000
+            ? 'Included scope may not be greater than 5000 characters.'
+            : '';
+        errorMessage.classList.toggle('d-block', count > 5000);
+        editable.setAttribute('aria-invalid', count > 5000 ? 'true' : 'false');
+    };
+
+    editable.addEventListener('input', syncScope);
+    editable.addEventListener('paste', (event) => {
+        event.preventDefault();
+        document.execCommand('insertText', false, event.clipboardData?.getData('text/plain') || '');
+    });
+    editor.querySelectorAll('[data-project-scope-command]').forEach((button) => {
+        button.addEventListener('mousedown', (event) => event.preventDefault());
+        button.addEventListener('click', () => {
+            editable.focus();
+            document.execCommand(button.dataset.projectScopeCommand, false);
+            syncScope();
+        });
+    });
+    form.addEventListener('submit', (event) => {
+        syncScope();
+        if (characterCount() > 5000) {
+            event.preventDefault();
+            editable.focus();
+        }
+    });
+    syncScope();
+})();
+
 const setCustomerPhone = (value) => {
     const phoneInput = document.getElementById('customer_phone');
     if (window.setPhoneInputValue) {

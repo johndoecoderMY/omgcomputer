@@ -409,14 +409,32 @@ class BillingController extends Controller
             'issue_date' => ['nullable', 'date'],
             'issued_at' => ['nullable', 'date'],
             'due_date' => ['nullable', 'date'],
-            'project_scope' => ['nullable', 'string', 'max:5000'],
+            'project_scope' => ['nullable', 'string', 'max:20000'],
+            'project_proposal' => ['nullable', 'string', 'max:5000'],
             'included_revision_rounds' => ['nullable', 'integer', 'min:0', 'max:3'],
             'project_due_date' => ['nullable', 'date'],
             'payment_terms' => ['nullable', 'string', 'max:5000'],
+            'project_payment_methods' => ['nullable', 'array', 'max:7'],
+            'project_payment_methods.*' => ['required', Rule::in(BillingPayment::METHODS)],
+            'payment_milestones' => ['nullable', 'array', 'max:10'],
+            'payment_milestones.*' => ['array:stage,amount,amount_type,due_date,payment_method'],
+            'payment_milestones.*.stage' => ['nullable', 'string', 'max:100'],
+            'payment_milestones.*.amount' => ['nullable', 'numeric', 'min:0', 'max:9999999999.99'],
+            'payment_milestones.*.amount_type' => ['nullable', Rule::in(['percent', 'fixed'])],
+            'payment_milestones.*.due_date' => ['nullable', 'date'],
+            'payment_milestones.*.payment_method' => ['nullable', Rule::in(BillingPayment::METHODS)],
+            'project_maintenance_terms' => ['nullable', 'string', 'max:5000'],
+            'requires_client_signoff' => ['nullable', 'boolean'],
             'tax_rate' => ['required', 'numeric', 'min:0', 'max:100'],
             'discount_amount' => ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:9999999999.99'],
             'notes' => ['nullable', 'string', 'max:5000'],
             'custom_pc_build' => ['sometimes', 'boolean'],
+            'device_types' => ['nullable', 'array', 'max:50'],
+            'device_types.*' => ['nullable', 'string', Rule::in(['pc', 'laptop'])],
+            'device_details' => ['nullable', 'array', 'max:50'],
+            'device_details.*.brand' => ['nullable', 'string', 'max:100'],
+            'device_details.*.model' => ['nullable', 'string', 'max:150'],
+            'device_details.*.specifications' => ['nullable', 'string', 'max:1000'],
             'items' => ['required', 'array', 'min:1', 'max:50'],
             'items.*.inventory_part_id' => ['nullable', 'integer', 'exists:inventory_parts,id'],
             'items.*.custom_pc_component_id' => ['nullable', 'integer', 'exists:custom_pc_components,id'],
@@ -428,6 +446,37 @@ class BillingController extends Controller
             'items.*.discount_amount' => ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:9999999999.99'],
             'items.*.build_group' => ['nullable', 'string', 'max:20'],
         ]);
+        $data = $this->includeMilestonePaymentMethods($data);
+        $data['project_scope'] = $this->sanitizeProjectScope($data['project_scope'] ?? null);
+
+        if (! empty($data['custom_pc_build'])) {
+            $deviceNotes = [];
+            foreach ($data['device_details'] ?? [] as $index => $details) {
+                if (($data['device_types'][$index] ?? null) !== 'laptop') {
+                    continue;
+                }
+
+                $fields = [];
+                foreach (['brand' => 'Brand', 'model' => 'Model', 'specifications' => 'Specifications'] as $key => $label) {
+                    $value = trim((string) ($details[$key] ?? ''));
+                    if ($value !== '') {
+                        $fields[] = $label.': '.$value;
+                    }
+                }
+                if ($fields !== []) {
+                    $deviceNotes[] = 'Laptop '.((int) $index + 1).' — '.implode('; ', $fields);
+                }
+            }
+            if ($deviceNotes !== []) {
+                $notes = trim(($data['notes'] ?? '')."\n\n".implode("\n", $deviceNotes));
+                if (Str::length($notes) > 5000) {
+                    throw ValidationException::withMessages([
+                        'device_details' => 'Laptop details and quotation notes must total no more than 5,000 characters.',
+                    ]);
+                }
+                $data['notes'] = $notes;
+            }
+        }
 
         foreach ($data['items'] as $index => $item) {
             if (! empty($item['inventory_part_id']) && ! empty($item['product_id'])) {
@@ -476,6 +525,7 @@ class BillingController extends Controller
                 'operating_system',
                 'software',
                 'peripheral',
+                'laptop',
                 'other',
             ];
 
@@ -575,9 +625,13 @@ class BillingController extends Controller
                 'issue_date' => $issueDate,
                 'due_date' => $data['due_date'] ?? null,
                 'project_scope' => $isProjectQuotation ? ($data['project_scope'] ?? null) : null,
+                'project_proposal' => $isProjectQuotation ? ($data['project_proposal'] ?? null) : null,
                 'included_revision_rounds' => $isProjectQuotation ? ($data['included_revision_rounds'] ?? 3) : 3,
                 'project_due_date' => $isProjectQuotation ? ($data['project_due_date'] ?? null) : null,
                 'payment_terms' => $isProjectQuotation ? ($data['payment_terms'] ?? null) : null,
+                'project_payment_methods' => $isProjectQuotation ? ($data['project_payment_methods'] ?? []) : null,
+                'project_maintenance_terms' => $isProjectQuotation ? ($data['project_maintenance_terms'] ?? null) : null,
+                'requires_client_signoff' => $type === 'quotation' && (bool) ($data['requires_client_signoff'] ?? false),
                 'tax_rate' => $data['tax_rate'],
                 'notes' => $data['notes'] ?? null,
             ]);
@@ -665,10 +719,22 @@ class BillingController extends Controller
             'customer_address' => ['nullable', 'string', 'max:2000'],
             'issue_date' => ['required', 'date'],
             'due_date' => ['nullable', 'date'],
-            'project_scope' => ['nullable', 'string', 'max:5000'],
+            'project_scope' => ['nullable', 'string', 'max:20000'],
+            'project_proposal' => ['nullable', 'string', 'max:5000'],
             'included_revision_rounds' => ['nullable', 'integer', 'min:0', 'max:3'],
             'project_due_date' => ['nullable', 'date'],
             'payment_terms' => ['nullable', 'string', 'max:5000'],
+            'project_payment_methods' => ['nullable', 'array', 'max:7'],
+            'project_payment_methods.*' => ['required', Rule::in(BillingPayment::METHODS)],
+            'payment_milestones' => ['nullable', 'array', 'max:10'],
+            'payment_milestones.*' => ['array:stage,amount,amount_type,due_date,payment_method'],
+            'payment_milestones.*.stage' => ['nullable', 'string', 'max:100'],
+            'payment_milestones.*.amount' => ['nullable', 'numeric', 'min:0', 'max:9999999999.99'],
+            'payment_milestones.*.amount_type' => ['nullable', Rule::in(['percent', 'fixed'])],
+            'payment_milestones.*.due_date' => ['nullable', 'date'],
+            'payment_milestones.*.payment_method' => ['nullable', Rule::in(BillingPayment::METHODS)],
+            'project_maintenance_terms' => ['nullable', 'string', 'max:5000'],
+            'requires_client_signoff' => ['nullable', 'boolean'],
             'tax_rate' => ['required', 'numeric', 'min:0', 'max:100'],
             'discount_amount' => ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:9999999999.99'],
             'notes' => ['nullable', 'string', 'max:5000'],
@@ -682,6 +748,10 @@ class BillingController extends Controller
             'items.*.unit_cost' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
             'items.*.discount_amount' => ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:9999999999.99'],
         ]);
+        $data['requires_client_signoff'] = $document->type === 'quotation'
+            && (bool) ($data['requires_client_signoff'] ?? false);
+        $data = $this->includeMilestonePaymentMethods($data);
+        $data['project_scope'] = $this->sanitizeProjectScope($data['project_scope'] ?? null);
 
         $this->validateLineItems($data['items']);
         if (! empty($data['due_date']) && $data['due_date'] < $data['issue_date']) {
@@ -703,9 +773,16 @@ class BillingController extends Controller
                 'issue_date' => $data['issue_date'],
                 'due_date' => $data['due_date'] ?? null,
                 'project_scope' => $locked->type === 'quotation' && $locked->project_id ? ($data['project_scope'] ?? null) : null,
+                'project_proposal' => $locked->type === 'quotation' && $locked->project_id ? ($data['project_proposal'] ?? null) : null,
                 'included_revision_rounds' => $locked->type === 'quotation' && $locked->project_id ? ($data['included_revision_rounds'] ?? 3) : 3,
                 'project_due_date' => $locked->type === 'quotation' && $locked->project_id ? ($data['project_due_date'] ?? null) : null,
                 'payment_terms' => $locked->type === 'quotation' && $locked->project_id ? ($data['payment_terms'] ?? null) : null,
+                'project_payment_methods' => $locked->type === 'quotation' && $locked->project_id ? ($data['project_payment_methods'] ?? []) : null,
+                'project_maintenance_terms' => $locked->type === 'quotation' && $locked->project_id ? ($data['project_maintenance_terms'] ?? null) : null,
+                'requires_client_signoff' => $data['requires_client_signoff'],
+                'client_signoff_name' => null,
+                'client_signoff_user_id' => null,
+                'client_signoff_at' => null,
                 'tax_rate' => $data['tax_rate'],
                 'notes' => $data['notes'] ?? null,
                 ...($wasRejectedQuotation ? ['status' => 'draft'] : []),
@@ -995,9 +1072,21 @@ class BillingController extends Controller
             abort_unless($this->customerDocumentsQuery($user)->whereKey($document->id)->exists(), 404);
         }
 
+        $requiresSignoff = $document->requires_client_signoff
+            && $request->input('status') === 'accepted';
         $data = $request->validate([
             'status' => ['required', Rule::in(['sent', 'accepted', 'rejected'])],
             'delivery' => ['nullable', Rule::in(['in_app', 'whatsapp'])],
+            'client_signoff_name' => [
+                Rule::requiredIf($requiresSignoff),
+                'nullable',
+                'string',
+                'max:180',
+            ],
+            'acceptance_confirmed' => [
+                Rule::requiredIf($requiresSignoff),
+                $requiresSignoff ? 'accepted' : 'nullable',
+            ],
         ]);
 
         $invoice = DB::transaction(function () use ($document, $data, $user, $stock): ?BillingDocument {
@@ -1016,7 +1105,24 @@ class BillingController extends Controller
                 422,
                 'Accepted quotations can only be converted into invoices.',
             );
-            $locked->update(['status' => $data['status']]);
+            if ($locked->requires_client_signoff && $data['status'] === 'accepted') {
+                abort_unless(
+                    $user->hasRole('customer')
+                        ? filled($data['client_signoff_name'] ?? null) && ($data['acceptance_confirmed'] ?? false)
+                        : false,
+                    422,
+                    'This quotation requires the customer to sign off through their account or secure acceptance link.',
+                );
+            }
+            $locked->update([
+                'status' => $data['status'],
+                ...($locked->requires_client_signoff && $data['status'] === 'accepted' ? [
+                    'client_signoff_name' => $data['client_signoff_name'],
+                    'client_signoff_user_id' => $user->id,
+                    'client_signoff_at' => now(),
+                ] : []),
+            ]);
+            $this->syncProjectStatusFromQuotation($locked, $data['status'], $user);
 
             if ($data['status'] !== 'accepted') {
                 return null;
@@ -1072,48 +1178,127 @@ class BillingController extends Controller
         abort_unless($document->type === 'quotation', 404);
         abort_unless(in_array($status, ['accepted', 'rejected'], true), 404);
         abort_unless($document->status === 'sent', 422, 'This quotation has not been sent or has already been responded to.');
-        $quotationNumber = $document->number;
 
         if ($status === 'accepted') {
-            $invoice = DB::transaction(function () use ($document, $stock): BillingDocument {
-                $locked = BillingDocument::query()->lockForUpdate()->findOrFail($document->id);
-                abort_unless(
-                    $locked->type === 'quotation' && $locked->status === 'sent',
-                    422,
-                    'This quotation has not been sent or has already been responded to.',
-                );
-                $locked->update(['status' => 'accepted']);
+            if ($document->requires_client_signoff) {
+                return view('billing.quotation-signature', [
+                    'document' => $document,
+                    'responseUrl' => $request->fullUrl(),
+                    'declineUrl' => URL::signedRoute('billing.quotations.respond', [
+                        'document' => $document,
+                        'status' => 'rejected',
+                        'locale' => $request->query('locale', app()->getLocale()),
+                    ], now()->addDays(7)),
+                ]);
+            }
 
-                return $this->issueAcceptedQuotation($locked, $locked->user, $stock);
-            });
-            $invoiceEmailSent = $this->sendBillingDocumentEmail(
-                $invoice,
-                $invoice->customer_email,
-                $this->billingLocale($request),
+            return $this->completeQuotationAcceptance(
+                $document,
+                $request,
+                null,
+                null,
+                $stock,
                 $chip,
                 $paymentLinks,
+                $notifier,
             );
-            $this->notifyRegisteredCustomerAccounts($invoice);
-            $notifier->notifyStaff(
-                null,
-                'Quotation accepted',
-                sprintf('Quotation %s was accepted and converted into invoice %s.', $quotationNumber, $invoice->number),
-                route('billing.documents.show', $invoice),
-            );
-
-            return view('billing.quotation-response', [
-                'document' => $invoice,
-                'status' => $status,
-                'invoiceEmailSent' => $invoiceEmailSent,
-            ]);
         }
 
-        $document->update(['status' => $status]);
+        DB::transaction(function () use ($document, $status): void {
+            $locked = BillingDocument::query()->lockForUpdate()->findOrFail($document->id);
+            abort_unless($locked->type === 'quotation' && $locked->status === 'sent', 422, 'This quotation has already been responded to.');
+            $locked->update(['status' => $status]);
+            $this->syncProjectStatusFromQuotation($locked, $status, null);
+        });
 
         return view('billing.quotation-response', [
             'document' => $document,
             'status' => $status,
             'invoiceEmailSent' => null,
+        ]);
+    }
+
+    public function submitQuotationResponseFromEmail(
+        Request $request,
+        BillingDocument $document,
+        string $status,
+        InventoryStock $stock,
+        ChipCollect $chip,
+        GuestInvoicePaymentLinkService $paymentLinks,
+        WorkspaceNotifier $notifier,
+    ): View {
+        abort_unless($document->type === 'quotation' && $document->requires_client_signoff, 404);
+        abort_unless($status === 'accepted' && $document->status === 'sent', 422);
+        $data = $request->validate([
+            'signer_name' => ['required', 'string', 'max:180'],
+            'acceptance_confirmed' => ['accepted'],
+        ]);
+
+        return $this->completeQuotationAcceptance(
+            $document,
+            $request,
+            $data['signer_name'],
+            null,
+            $stock,
+            $chip,
+            $paymentLinks,
+            $notifier,
+        );
+    }
+
+    private function completeQuotationAcceptance(
+        BillingDocument $document,
+        Request $request,
+        ?string $signerName,
+        ?int $signerUserId,
+        InventoryStock $stock,
+        ChipCollect $chip,
+        GuestInvoicePaymentLinkService $paymentLinks,
+        WorkspaceNotifier $notifier,
+    ): View {
+        $quotationNumber = $document->number;
+        $invoice = DB::transaction(function () use ($document, $signerName, $signerUserId, $stock): BillingDocument {
+            $locked = BillingDocument::query()->lockForUpdate()->findOrFail($document->id);
+            abort_unless(
+                $locked->type === 'quotation' && $locked->status === 'sent',
+                422,
+                'This quotation has not been sent or has already been responded to.',
+            );
+            if ($locked->requires_client_signoff) {
+                abort_unless(filled($signerName), 422, 'A client sign-off name is required.');
+            }
+            $locked->update([
+                'status' => 'accepted',
+                ...($locked->requires_client_signoff ? [
+                    'client_signoff_name' => $signerName,
+                    'client_signoff_user_id' => $signerUserId,
+                    'client_signoff_at' => now(),
+                ] : []),
+            ]);
+            $this->syncProjectStatusFromQuotation($locked, 'accepted', null);
+
+            return $this->issueAcceptedQuotation($locked, $locked->user, $stock);
+        });
+
+        $invoiceEmailSent = $this->sendBillingDocumentEmail(
+            $invoice,
+            $invoice->customer_email,
+            $this->billingLocale($request),
+            $chip,
+            $paymentLinks,
+        );
+        $this->notifyRegisteredCustomerAccounts($invoice);
+        $notifier->notifyStaff(
+            null,
+            'Quotation accepted',
+            sprintf('Quotation %s was accepted and converted into invoice %s.', $quotationNumber, $invoice->number),
+            route('billing.documents.show', $invoice),
+        );
+
+        return view('billing.quotation-response', [
+            'document' => $invoice,
+            'status' => 'accepted',
+            'invoiceEmailSent' => $invoiceEmailSent,
         ]);
     }
 
@@ -1145,10 +1330,20 @@ class BillingController extends Controller
         );
 
         if ($document->type === 'quotation') {
-            $document->update([
-                'customer_email' => $data['email'],
-                'status' => 'sent',
-            ]);
+            DB::transaction(function () use ($document, $data, $request): void {
+                $locked = BillingDocument::query()->lockForUpdate()->findOrFail($document->id);
+                abort_unless(
+                    $locked->type === 'quotation' && in_array($locked->status, ['draft', 'sent', 'rejected'], true),
+                    422,
+                    'This quotation cannot be sent in its current status.',
+                );
+                $locked->update([
+                    'customer_email' => $data['email'],
+                    'status' => 'sent',
+                ]);
+                $this->syncProjectStatusFromQuotation($locked, 'sent', $request->user());
+            });
+            $document->refresh();
         }
         $customerNotified = $this->notifyRegisteredCustomerAccounts($document);
 
@@ -1567,6 +1762,77 @@ class BillingController extends Controller
         );
 
         return $customers->isNotEmpty();
+    }
+
+    private function sanitizeProjectScope(?string $scope): ?string
+    {
+        if ($scope === null) {
+            return null;
+        }
+
+        $sanitizer = app(RepairTicketIssueSanitizer::class);
+        $sanitized = $sanitizer->sanitize($scope);
+
+        if (mb_strlen($sanitizer->plainText($sanitized)) > 5000) {
+            throw ValidationException::withMessages([
+                'project_scope' => 'Included scope may not be greater than 5000 characters.',
+            ]);
+        }
+
+        return $sanitized !== '' ? $sanitized : null;
+    }
+
+    private function includeMilestonePaymentMethods(array $data): array
+    {
+        $milestoneMethods = collect($data['payment_milestones'] ?? [])
+            ->pluck('payment_method')
+            ->filter()
+            ->all();
+
+        $data['project_payment_methods'] = array_values(array_unique(array_merge(
+            $data['project_payment_methods'] ?? [],
+            $milestoneMethods,
+        )));
+
+        return $data;
+    }
+
+    private function syncProjectStatusFromQuotation(
+        BillingDocument $document,
+        string $quotationStatus,
+        ?User $actor,
+    ): void {
+        if (! $document->project_id) {
+            return;
+        }
+
+        $project = Project::query()->lockForUpdate()->find($document->project_id);
+        if (! $project) {
+            return;
+        }
+
+        $nextStatus = match ($quotationStatus) {
+            'sent' => $project->planning_status === 'draft' ? 'awaiting_approval' : null,
+            'accepted' => in_array($project->planning_status, ['draft', 'awaiting_approval'], true) ? 'approved' : null,
+            'rejected' => $project->planning_status === 'awaiting_approval' ? 'draft' : null,
+            default => null,
+        };
+
+        if ($nextStatus === null) {
+            return;
+        }
+
+        $previousStatus = $project->planning_status;
+        $previousLabel = Project::PLANNING_STATUSES[$previousStatus]
+            ?? str_replace('_', ' ', ucfirst($previousStatus));
+        $project->update(['planning_status' => $nextStatus]);
+        $project->activities()->create([
+            'user_id' => $actor?->id,
+            'summary' => 'Project status updated after quotation '.$document->number,
+            'details' => [
+                'Status: '.$project->planningStatusLabel.' (was '.$previousLabel.')',
+            ],
+        ]);
     }
 
     private function validateLineItems(array $items): void

@@ -14,6 +14,7 @@ use App\Rules\AssignableUser;
 use App\Services\WorkspaceNotifier;
 use App\Support\AssignmentAccess;
 use App\Support\DataTableQueryBuilder;
+use App\Support\ProjectHandoverSummary;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -155,12 +156,15 @@ class ProjectController extends Controller
                 ])->orderBy('inventory_parts.name'),
                 'estimateItems' => fn ($items) => $items->orderBy('category')->orderBy('description'),
                 'assignees:id,name',
-                'approvals' => fn ($approvals) => $approvals->latest(),
+                'approvals' => fn ($approvals) => $approvals->with('respondedBy:id,name')->latest(),
                 'projectDocuments' => fn ($documents) => $documents
                     ->where('visible_to_customer', true)
                     ->latest(),
                 'feedback' => fn ($feedback) => $feedback
                     ->where('customer_user_id', $request->user()->id),
+                'revisionRequests' => fn ($revisionRequests) => $revisionRequests
+                    ->where('customer_user_id', $request->user()->id)
+                    ->with('attachments.uploader'),
                 'tasks' => fn ($tasks) => $tasks->whereNull('parent_task_id')
                     ->with(['assignees:id,name', 'subtasks.assignees:id,name'])
                     ->orderBy('created_at'),
@@ -183,6 +187,8 @@ class ProjectController extends Controller
                 ->orderBy('starts_at')
                 ->limit(10),
             'requirements',
+            'milestones',
+            'qualityItems',
             'assignees',
             'customerAccount',
         ]);
@@ -197,9 +203,78 @@ class ProjectController extends Controller
             ->orderByDesc('id')
             ->limit(25)
             ->get();
+        $handoverSummary = ProjectHandoverSummary::make($project);
+        $overdueMilestoneCount = $project->milestones->filter(
+            fn ($milestone): bool => $milestone->due_on
+                && $milestone->due_on->isBefore(today())
+                && $milestone->status !== 'done',
+        )->count();
+        $openIssueCount = $project->qualityItems->filter(
+            fn ($item): bool => $item->kind === 'issue'
+                && ! in_array($item->status, ['resolved', 'closed'], true),
+        )->count();
+        $remainingTasks = max(0, $project->tasks_count - $project->completed_tasks_count);
+        $overviewAction = match (true) {
+            $overdueMilestoneCount > 0 => [
+                'title' => 'Review overdue milestones',
+                'description' => $overdueMilestoneCount.' milestone'.($overdueMilestoneCount === 1 ? ' is' : 's are').' past due.',
+                'url' => route('projects.planning', $project).'#planning-roadmap-heading',
+                'tone' => 'warning',
+            ],
+            $openIssueCount > 0 => [
+                'title' => 'Resolve open project issues',
+                'description' => $openIssueCount.' issue'.($openIssueCount === 1 ? ' needs' : 's need').' attention.',
+                'url' => route('projects.planning', $project).'#planning-quality-heading',
+                'tone' => 'danger',
+            ],
+            in_array($project->planning_status, ['client_review', 'completed'], true) && ! $handoverSummary['checklist'] => [
+                'title' => 'Start client handover',
+                'description' => 'Prepare the final website, access, documentation, and training for delivery.',
+                'url' => route('projects.enhancements', $project).'#client-handover',
+                'tone' => 'primary',
+            ],
+            in_array($project->planning_status, ['client_review', 'completed'], true) && $handoverSummary['approval']?->status === 'pending' => [
+                'title' => 'Waiting for client sign-off',
+                'description' => 'The client has been asked to approve the handover.',
+                'url' => route('projects.enhancements', $project).'#client-handover',
+                'tone' => 'info',
+            ],
+            in_array($project->planning_status, ['client_review', 'completed'], true) && $handoverSummary['ready_for_signoff'] => [
+                'title' => 'Request client sign-off',
+                'description' => 'All handover tasks are ready for client review.',
+                'url' => route('projects.enhancements', $project).'#client-handover',
+                'tone' => 'primary',
+            ],
+            in_array($project->planning_status, ['client_review', 'completed'], true) && $handoverSummary['remaining_count'] > 0 => [
+                'title' => 'Complete client handover',
+                'description' => $handoverSummary['remaining_count'].' required handover item'.($handoverSummary['remaining_count'] === 1 ? ' remains' : 's remain').'.',
+                'url' => route('projects.enhancements', $project).'#client-handover',
+                'tone' => 'warning',
+            ],
+            in_array($project->planning_status, ['client_review', 'completed'], true) && $handoverSummary['is_complete'] => [
+                'title' => 'Client handover complete',
+                'description' => 'The client has approved the handover and all required items are complete.',
+                'url' => route('projects.enhancements', $project).'#client-handover',
+                'tone' => 'success',
+            ],
+            $remainingTasks > 0 => [
+                'title' => 'Continue project tasks',
+                'description' => $remainingTasks.' task'.($remainingTasks === 1 ? ' remains' : 's remain').' open.',
+                'url' => route('projects.tasks.index', $project),
+                'tone' => 'primary',
+            ],
+            default => [
+                'title' => 'Review project plan',
+                'description' => 'Check the brief, milestones, requirements, and project health.',
+                'url' => route('projects.planning', $project),
+                'tone' => 'primary',
+            ],
+        };
 
         return view('projects.show', [
             'project' => $project,
+            'handoverSummary' => $handoverSummary,
+            'overviewAction' => $overviewAction,
             'projectActivities' => $projectActivities,
             'canManageProject' => $request->user()->hasRole('admin')
                 || (int) $project->created_by_user_id === (int) $request->user()->id

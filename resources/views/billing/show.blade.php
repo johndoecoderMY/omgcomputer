@@ -15,20 +15,38 @@
                 </button>
             @endif
             @if (! auth()->user()->hasRole('customer') && $document->type === 'quotation' && $document->status === 'draft')
-                <form method="POST" action="{{ route('billing.documents.quotation-status', $document) }}" class="d-inline">
-                    @csrf
-                    <input type="hidden" name="status" value="accepted">
-                    <button class="btn btn-success" onclick="return confirm('Record that the customer accepted this quotation outside the website?')">
-                        <span class="bi bi-check-circle me-2"></span>Record customer accepted
-                    </button>
-                </form>
+                @unless ($document->requires_client_signoff)
+                    <form method="POST" action="{{ route('billing.documents.quotation-status', $document) }}" class="d-inline">
+                        @csrf
+                        <input type="hidden" name="status" value="accepted">
+                        <button class="btn btn-success" onclick="return confirm('Record that the customer accepted this quotation outside the website?')">
+                            <span class="bi bi-check-circle me-2"></span>Record customer accepted
+                        </button>
+                    </form>
+                @endunless
             @endif
             @if (auth()->user()->hasRole('customer') && $document->type === 'quotation' && $document->status === 'sent')
-                <form method="POST" action="{{ route('billing.documents.quotation-status', $document) }}" class="d-inline">@csrf<input type="hidden" name="status" value="accepted"><button class="btn btn-success"><span class="bi bi-check-circle me-2"></span>Accept quotation</button></form>
+                @if ($document->requires_client_signoff)
+                    <form method="POST" action="{{ route('billing.documents.quotation-status', $document) }}" class="d-inline">
+                        @csrf
+                        <input type="hidden" name="status" value="accepted">
+                        <label class="form-label small mb-1" for="quotation-signer-name">Authorized signatory</label>
+                        <input class="form-control mb-2" id="quotation-signer-name" name="client_signoff_name" maxlength="180" required>
+                        <div class="form-check mb-2">
+                            <input class="form-check-input" type="checkbox" name="acceptance_confirmed" value="1" id="quotation-signoff-confirm" required>
+                            <label class="form-check-label small" for="quotation-signoff-confirm">I am authorized to approve this quotation on behalf of the client.</label>
+                        </div>
+                        <button class="btn btn-success"><span class="bi bi-pen me-2"></span>Sign and accept quotation</button>
+                    </form>
+                @else
+                    <form method="POST" action="{{ route('billing.documents.quotation-status', $document) }}" class="d-inline">@csrf<input type="hidden" name="status" value="accepted"><button class="btn btn-success"><span class="bi bi-check-circle me-2"></span>Accept quotation</button></form>
+                @endif
                 <form method="POST" action="{{ route('billing.documents.quotation-status', $document) }}" class="d-inline">@csrf<input type="hidden" name="status" value="rejected"><button class="btn btn-outline-danger"><span class="bi bi-x-circle me-2"></span>Reject quotation</button></form>
             @endif
             @if (! auth()->user()->hasRole('customer') && $document->type === 'quotation' && $document->status === 'sent')
-                <form method="POST" action="{{ route('billing.documents.quotation-status', $document) }}">@csrf<input type="hidden" name="status" value="accepted"><button class="btn btn-success">Mark accepted</button></form>
+                @unless ($document->requires_client_signoff)
+                    <form method="POST" action="{{ route('billing.documents.quotation-status', $document) }}">@csrf<input type="hidden" name="status" value="accepted"><button class="btn btn-success">Mark accepted</button></form>
+                @endunless
                 <form method="POST" action="{{ route('billing.documents.quotation-status', $document) }}">@csrf<input type="hidden" name="status" value="rejected"><button class="btn btn-outline-danger">Mark rejected</button></form>
             @endif
             @if (! auth()->user()->hasRole('customer') && $document->type === 'invoice' && in_array($document->status, ['issued', 'partial', 'part_paid', 'paid'], true))
@@ -109,7 +127,13 @@
         </div>
     @endif
     @if (! auth()->user()->hasRole('customer') && $document->type === 'quotation' && $document->status === 'draft')
-        <div class="alert alert-info">Sending this quotation through the website is optional. If the customer already accepted it by phone, in person, or through another form, use <strong>Record customer accepted</strong> to automatically issue and email the invoice.</div>
+        <div class="alert alert-info">
+            @if ($document->requires_client_signoff)
+                Client sign-off is required. Send the quotation and have the client approve it from their account or secure acceptance link.
+            @else
+                Sending this quotation through the website is optional. If the customer already accepted it by phone, in person, or through another form, use <strong>Record customer accepted</strong> to automatically issue and email the invoice.
+            @endif
+        </div>
     @endif
     @if ($document->type === 'quotation' && $document->status === 'accepted')
         <div class="alert alert-info">This accepted quotation has not yet been issued as an invoice. Use <strong>Convert to invoice</strong> to issue it and email the invoice.</div>
@@ -119,6 +143,15 @@
     <div class="row g-3 mb-3">
         <div class="col-lg-8"><div class="card h-100"><div class="card-header fw-semibold">Document details</div><div class="card-body">
             <div class="row g-3"><div class="col-md-6"><div class="small text-body-secondary">Bill to</div>@if ($document->type === 'quotation' && $customerRecord && ! auth()->user()->hasRole('customer'))<a class="fw-semibold" href="{{ route('customers.show', $customerRecord) }}">{{ $document->customer_name }}</a>@else<strong>{{ $document->customer_name }}</strong>@endif<div>{{ $document->customer_email }}</div><div>{{ $document->customer_phone }}</div><div class="text-pre-line">{{ $document->customer_address }}</div></div><div class="col-md-3"><div class="small text-body-secondary">Issue date</div><div>{{ $document->issue_date->format('M j, Y') }}</div><div class="small text-body-secondary mt-2">Due date</div><div>{{ $document->due_date?->format('M j, Y') ?? 'Not set' }}</div></div><div class="col-md-3"><div class="small text-body-secondary">Status</div><x-status-badge :status="$document->status" :label="str_replace('_', ' ', ucfirst($document->status))" /></div></div>
+            @if ($document->requires_client_signoff)
+                <div class="alert {{ $document->client_signoff_at ? 'alert-success' : 'alert-warning' }} mt-3 mb-0">
+                    @if ($document->client_signoff_at)
+                        Signed by {{ $document->client_signoff_name }} on {{ $document->client_signoff_at->format('M j, Y g:i A') }}.
+                    @else
+                        Client sign-off required before this quotation can be accepted and invoiced.
+                    @endif
+                </div>
+            @endif
             <hr><div class="table-responsive"><table class="table align-middle table-bordered"><thead><tr><th>Description</th><th class="text-end">Qty</th><th class="text-end">Unit price</th><th class="text-end">Total</th><th class="text-end">{{ __('billing.pdf.item_discount') }}</th></tr></thead><tbody>@foreach ($document->items as $item)<tr><td>{{ $item->description }}</td><td class="text-end">{{ $item->quantity }}</td><td class="text-end">RM {{ number_format($item->unit_price, 2) }}</td><td class="text-end">RM {{ number_format($item->line_total, 2) }}</td><td class="text-end">{{ (float) $item->discount_amount > 0 ? '- RM '.number_format($item->discount_amount, 2) : '—' }}</td></tr>@endforeach</tbody></table></div>
             @if ($document->notes)<div class="small text-body-secondary">{{ $document->notes }}</div>@endif
             @if ($document->type === 'quotation' && $document->project_id)

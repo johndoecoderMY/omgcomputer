@@ -7,6 +7,12 @@
     <x-page-header eyebrow="My project" :title="$project->name"
         :description="$project->description"
         :back-url="route('projects.index')" back-label="My projects" />
+    @if (session('success'))<div class="alert alert-success">{{ session('success') }}</div>@endif
+    @if ($errors->any())
+        <div class="alert alert-danger"><ul class="mb-0">@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>
+    @endif
+
+    @include('projects._status-tracker', ['project' => $project])
 
     <div class="card mb-4" aria-labelledby="customer-project-requirements-heading">
         <div class="card-header bg-body">
@@ -352,6 +358,12 @@
                     </div>
                     @if ($approval->description)<p class="mt-2 mb-2">{{ $approval->description }}</p>@endif
                     @if ($approval->customer_response)<p class="small mb-2"><strong>Response:</strong> {{ $approval->customer_response }}</p>@endif
+                    @if ($approval->requires_signature && $approval->status === 'approved')
+                        <p class="small text-success mt-2 mb-0">
+                            Signed by {{ $approval->signer_name ?: $approval->respondedBy?->name ?: 'client' }}
+                            @if ($approval->responded_at) on {{ $approval->responded_at->format('M j, Y g:i A') }}@endif
+                        </p>
+                    @endif
                     @if ($approval->status === 'pending')
                         <form method="POST" action="{{ route('projects.enhancements.approvals.respond', [$project, $approval]) }}" class="row g-2 mt-2">
                             @csrf @method('PATCH')
@@ -362,7 +374,27 @@
                                     <option value="rejected">Reject</option>
                                 </select>
                             </div>
-                            <div class="col-md-6"><input class="form-control form-control-sm" name="customer_response" placeholder="Comment"></div>
+                            @if ($approval->requires_signature)
+                                <div class="col-md-4">
+                                    <label class="visually-hidden" for="approval-signer-{{ $approval->id }}">Authorized signatory name</label>
+                                    <input class="form-control form-control-sm" id="approval-signer-{{ $approval->id }}"
+                                        name="signer_name" maxlength="180" placeholder="Authorized signatory (required to approve)">
+                                </div>
+                                <div class="col-12">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" name="acceptance_confirmed" value="1"
+                                            id="approval-confirm-{{ $approval->id }}">
+                                        <label class="form-check-label small" for="approval-confirm-{{ $approval->id }}">
+                                            I am authorized to approve this document or handover on behalf of the client.
+                                        </label>
+                                    </div>
+                                    <div class="form-text">Your name, customer account, and response time will be recorded. This is an approval record, not a certified digital signature.</div>
+                                </div>
+                            @endif
+                            <div class="col-md-{{ $approval->requires_signature ? 10 : 6 }}">
+                                <label class="visually-hidden" for="approval-response-{{ $approval->id }}">Comment</label>
+                                <input class="form-control form-control-sm" id="approval-response-{{ $approval->id }}" name="customer_response" placeholder="Comment (optional)">
+                            </div>
                             <div class="col-md-2"><button class="btn btn-sm btn-primary w-100">Submit</button></div>
                         </form>
                     @endif
@@ -389,6 +421,49 @@
                 </a>
             @empty
                 <p class="list-group-item text-body-secondary mb-0">No documents have been shared yet.</p>
+            @endforelse
+        </div>
+    </div>
+
+    <div class="card mb-4" aria-labelledby="customer-project-revisions-heading">
+        <div class="card-header bg-body">
+            <h2 class="h5 mb-0" id="customer-project-revisions-heading">Request a revision</h2>
+        </div>
+        <div class="card-body">
+            <p class="small text-body-secondary">Describe the change you would like and attach reference images if helpful. Requests outside the agreed scope or included revision rounds may need a separate quote.</p>
+            <form method="POST" action="{{ route('projects.enhancements.revision-requests.store', $project) }}" enctype="multipart/form-data">
+                @csrf
+                <label class="form-label" for="revision-description">Revision details</label>
+                <textarea class="form-control mb-3" id="revision-description" name="description" rows="4" maxlength="5000" placeholder="Tell us what you would like changed and where.">{{ old('description') }}</textarea>
+                <label class="form-label" for="revision-photos">Reference images (optional, up to 8)</label>
+                <input class="form-control mb-3" id="revision-photos" name="photos[]" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" multiple>
+                <div class="form-text mb-3">JPG, PNG or WebP; maximum 10 MB per image. Provide either written details or at least one image.</div>
+                <button class="btn btn-primary" type="submit">Submit revision request</button>
+            </form>
+        </div>
+        <div class="list-group list-group-flush">
+            @forelse ($project->revisionRequests as $revisionRequest)
+                <article class="list-group-item">
+                    <div class="d-flex flex-wrap justify-content-between gap-2 mb-2">
+                        <strong>Request submitted {{ $revisionRequest->created_at->format('M j, Y g:i A') }}</strong>
+                        <span class="badge text-bg-light border">{{ \App\Models\ProjectRevisionRequest::STATUSES[$revisionRequest->status] ?? $revisionRequest->status }}</span>
+                    </div>
+                    @if ($revisionRequest->description)<p class="text-pre-line mb-2">{{ $revisionRequest->description }}</p>@endif
+                    @if ($revisionRequest->attachments->isNotEmpty())
+                        <div class="d-flex flex-wrap gap-2 mb-2">
+                            @foreach ($revisionRequest->attachments as $attachment)
+                                <a class="btn btn-sm btn-outline-secondary" href="{{ route('projects.enhancements.revision-requests.attachments.show', [$project, $revisionRequest, $attachment]) }}">
+                                    <i class="bi bi-image me-1" aria-hidden="true"></i>{{ $attachment->original_name }}
+                                </a>
+                            @endforeach
+                        </div>
+                    @endif
+                    @if ($revisionRequest->staff_response)
+                        <div class="alert alert-light border mb-0"><strong>Project team response:</strong><p class="text-pre-line mb-0 mt-1">{{ $revisionRequest->staff_response }}</p></div>
+                    @endif
+                </article>
+            @empty
+                <p class="list-group-item text-body-secondary mb-0">No revision requests have been submitted yet.</p>
             @endforelse
         </div>
     </div>

@@ -13,6 +13,19 @@ use Illuminate\Support\Facades\DB;
 
 class Project extends Model
 {
+    public const PLANNING_STATUSES = [
+        'draft' => 'Draft',
+        'awaiting_approval' => 'Awaiting client approval',
+        'approved' => 'Approved',
+        'planning' => 'Planning',
+        'development' => 'Development',
+        'testing' => 'Testing',
+        'client_review' => 'Client review',
+        'completed' => 'Completed',
+        'on_hold' => 'On hold',
+        'cancelled' => 'Cancelled',
+    ];
+
     protected $fillable = [
         'name',
         'logo_path',
@@ -40,6 +53,12 @@ class Project extends Model
             'target_end_date' => 'date',
             'budget' => 'decimal:2',
         ];
+    }
+
+    public function getPlanningStatusLabelAttribute(): string
+    {
+        return self::PLANNING_STATUSES[$this->planning_status]
+            ?? str_replace('_', ' ', ucfirst($this->planning_status));
     }
 
     protected static function booted(): void
@@ -175,6 +194,11 @@ class Project extends Model
     public function feedback(): HasMany
     {
         return $this->hasMany(ProjectFeedback::class);
+    }
+
+    public function revisionRequests(): HasMany
+    {
+        return $this->hasMany(ProjectRevisionRequest::class)->latest();
     }
 
     public function checklists(): HasMany

@@ -263,6 +263,7 @@
                 dynamicCounts: {
                     billingLines: form.querySelectorAll('#lines .billing-line').length,
                     projectRequirements: form.querySelectorAll('#project-requirements [data-requirement-row]').length,
+                    paymentMilestones: form.querySelectorAll('#payment-milestones [data-payment-milestone]').length,
                 },
                 createdAt: existingCreatedAt || Date.now(),
                 updatedAt: Date.now(),
@@ -417,6 +418,20 @@
                 }
                 while (requirements.querySelectorAll('[data-requirement-row]').length < desiredRequirements) {
                     addRequirementButton.click();
+                }
+            }
+
+            const paymentMilestones = form.querySelector('#payment-milestones');
+            const addPaymentMilestoneButton = form.querySelector('#add-payment-milestone');
+            const desiredPaymentMilestones = dynamicCounts?.paymentMilestones;
+            if (paymentMilestones && addPaymentMilestoneButton && Number.isInteger(desiredPaymentMilestones)) {
+                while (paymentMilestones.querySelectorAll('[data-payment-milestone]').length > desiredPaymentMilestones) {
+                    const removeButton = paymentMilestones.querySelector('[data-payment-milestone]:last-child [data-remove-payment-milestone]');
+                    if (!removeButton) break;
+                    removeButton.click();
+                }
+                while (paymentMilestones.querySelectorAll('[data-payment-milestone]').length < desiredPaymentMilestones) {
+                    addPaymentMilestoneButton.click();
                 }
             }
         };

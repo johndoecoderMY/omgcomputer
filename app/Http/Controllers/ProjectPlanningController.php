@@ -39,7 +39,7 @@ class ProjectPlanningController extends Controller
             $project->planning_status === 'cancelled' => 'Cancelled',
             $hasOverdueMilestone || $hasOpenCriticalIssue => 'At risk',
             $project->planning_status === 'on_hold' => 'On hold',
-            $project->planning_status === 'active' => 'On track',
+            in_array($project->planning_status, ['approved', 'planning', 'development', 'testing', 'client_review'], true) => 'On track',
             default => 'Not started',
         };
 
@@ -67,7 +67,7 @@ class ProjectPlanningController extends Controller
             'proposed_solution' => ['nullable', 'string', 'max:10000'],
             'scope_in' => ['nullable', 'string', 'max:10000'],
             'scope_out' => ['nullable', 'string', 'max:10000'],
-            'planning_status' => ['required', Rule::in(['draft', 'planning', 'active', 'on_hold', 'completed', 'cancelled'])],
+            'planning_status' => ['required', Rule::in(array_keys(Project::PLANNING_STATUSES))],
             'start_date' => ['nullable', 'date'],
             'target_end_date' => ['nullable', 'date', 'after_or_equal:start_date'],
             'budget' => ['nullable', 'numeric', 'min:0', 'max:9999999999.99'],

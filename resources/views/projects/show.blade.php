@@ -157,12 +157,13 @@
             </button>
             <a href="{{ route('projects.calendar', $project) }}"><i class="bi bi-calendar3 bi-fw me-2"></i>Project calendar</a>
             <a href="#project-schedule"><i class="bi bi-calendar-plus bi-fw me-2"></i>Schedule event</a>
-            <a href="{{ route('projects.planning', $project) }}"><i class="bi bi-diagram-3 bi-fw me-2"></i>Planning workspace</a>
-            <a href="{{ route('projects.enhancements', $project) }}"><i class="bi bi-kanban bi-fw me-2"></i>Project workspace</a>
+            <a href="{{ route('projects.planning', $project) }}"><i class="bi bi-kanban bi-fw me-2"></i>Open project workspace</a>
             <a href="{{ route('projects.tasks.create', $project) }}" data-project-ajax-modal><i class="bi bi-plus bi-fw me-2"></i>Add task</a>
             <a href="{{ route('customers.create', ['project_id' => $project->id]) }}"><i class="bi bi-person-plus bi-fw me-2"></i>Add customer</a>
         </x-slot:actions>
     </x-page-header>
+
+    @include('projects._workspace-nav', ['project' => $project, 'active' => 'overview'])
 
     <div class="card project-panel mb-4" aria-labelledby="project-logo-heading" data-project-logo>
         <div class="card-body d-flex flex-wrap align-items-center gap-3">
@@ -379,6 +380,44 @@
             </div>
         </div>
     </div>
+
+    <section class="card project-panel mb-4" aria-labelledby="project-next-action-heading">
+        <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div class="flex-grow-1">
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                    <h2 class="h5 mb-0" id="project-next-action-heading">Next action</h2>
+                    <span class="badge text-bg-light border">{{ $project->planning_status_label }}</span>
+                </div>
+                <p class="fw-semibold mb-1">{{ $overviewAction['title'] }}</p>
+                <p class="small text-body-secondary mb-0">{{ $overviewAction['description'] }}</p>
+            </div>
+            <a class="btn btn-{{ $overviewAction['tone'] }} ms-auto" href="{{ $overviewAction['url'] }}">
+                Open next step<i class="bi bi-arrow-right ms-2" aria-hidden="true"></i>
+            </a>
+        </div>
+        @if ($handoverSummary['deadline_state'] || $handoverSummary['expiring_documents']->isNotEmpty())
+            <div class="card-footer bg-body">
+                @if (in_array($handoverSummary['deadline_state'], ['overdue', 'due_soon'], true))
+                    <div class="alert {{ $handoverSummary['deadline_state'] === 'overdue' ? 'alert-danger' : 'alert-warning' }} py-2 mb-2" role="status">
+                        Client handover is {{ $handoverSummary['deadline_state'] === 'overdue' ? 'past' : 'due within 7 days' }} its target date
+                        ({{ $handoverSummary['deadline']->format('M j, Y') }}).
+                    </div>
+                @endif
+                @if ($handoverSummary['expiring_documents']->isNotEmpty())
+                    <div class="small fw-semibold mb-1">Warranty/support document reminders</div>
+                    <ul class="small mb-0">
+                        @foreach ($handoverSummary['expiring_documents'] as $document)
+                            <li>
+                                {{ $document->title }} {{ $document->expires_at->isBefore(today()) ? 'expired' : 'expires' }}
+                                {{ $document->expires_at->format('M j, Y') }}
+                                · {{ $document->visible_to_customer ? 'Shared with client' : 'Staff only' }}
+                            </li>
+                        @endforeach
+                    </ul>
+                @endif
+            </div>
+        @endif
+    </section>
 
     @include('projects._links', ['project' => $project])
 

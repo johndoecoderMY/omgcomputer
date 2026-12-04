@@ -29,7 +29,7 @@
 
     @if (in_array('planning', $sections, true))
         <h2>Project planning brief</h2>
-        <p><strong>Status:</strong> {{ ucfirst(str_replace('_', ' ', $project->planning_status)) }}</p>
+        <p><strong>Status:</strong> {{ $project->planning_status_label }}</p>
         <p><strong>Target:</strong> {{ $project->start_date?->format('M j, Y') ?? 'Not set' }} – {{ $project->target_end_date?->format('M j, Y') ?? 'Not set' }}</p>
         <p><strong>Budget:</strong> {{ $project->budget !== null ? 'RM '.number_format((float) $project->budget, 2) : 'Not set' }}</p>
         @foreach ([

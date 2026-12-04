@@ -5,29 +5,53 @@
 @section('content')
 <div class="container-fluid py-3">
     <x-page-header eyebrow="Project workspace" :title="$project->name"
-        description="Templates, approvals, documents, checklists, risks, retention, and profitability."
-        :breadcrumbs="[['label' => $project->name, 'url' => route('projects.show', $project)], ['label' => 'Project workspace']]"
-        :back-url="route('projects.show', $project)" back-label="Back to project" />
+        description="Track delivery, client handover, approvals, documents, and project operations."
+        :breadcrumbs="[['label' => $project->name, 'url' => route('projects.show', $project)], ['label' => 'Delivery & handover']]"
+        :back-url="route('projects.show', $project)" back-label="Project overview" />
+
+    @include('projects._workspace-nav', ['project' => $project, 'active' => 'delivery'])
 
     @if (session('success'))
         <div class="alert alert-success">{{ session('success') }}</div>
     @endif
 
-    <div class="row g-3 mb-4">
-        @foreach ([
-            ['Actual revenue', 'RM '.number_format($profitability['actualRevenue'], 2), 'text-success'],
-            ['Actual cost', 'RM '.number_format($profitability['actualCost'], 2), 'text-danger'],
-            ['Margin', 'RM '.number_format($profitability['margin'], 2), $profitability['margin'] >= 0 ? 'text-success' : 'text-danger'],
-            ['Logged hours', number_format($profitability['hours'], 2), 'text-primary'],
-        ] as [$label, $value, $color])
-            <div class="col-6 col-lg-3">
-                <div class="card h-100"><div class="card-body">
-                    <div class="small text-body-secondary">{{ $label }}</div>
-                    <div class="h4 mb-0 {{ $color }}">{{ $value }}</div>
-                </div></div>
+    @php
+        $handoverLabel = match (true) {
+            $handoverSummary['is_complete'] => 'Complete',
+            $handoverSummary['approval']?->status === 'pending' => 'Awaiting client sign-off',
+            $handoverSummary['ready_for_signoff'] => 'Ready for client sign-off',
+            $handoverSummary['checklist'] && $handoverSummary['remaining_count'] > 0 => $handoverSummary['remaining_count'].' item'.($handoverSummary['remaining_count'] === 1 ? '' : 's').' remaining',
+            default => 'Not started',
+        };
+    @endphp
+    <section class="card mb-4" aria-labelledby="handover-readiness-heading">
+        <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div class="flex-grow-1">
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                    <h2 class="h5 mb-0" id="handover-readiness-heading">Handover readiness</h2>
+                    <span class="badge {{ $handoverSummary['is_complete'] ? 'text-bg-success' : 'text-bg-light border' }}">{{ $handoverLabel }}</span>
+                </div>
+                @if ($handoverSummary['checklist'])
+                    <div class="small text-body-secondary mb-1">{{ $handoverSummary['completed_count'] }} of {{ $handoverSummary['required_count'] }} required items complete</div>
+                    <div class="progress" role="progressbar" aria-label="Client handover readiness"
+                        aria-valuenow="{{ $handoverSummary['progress'] }}" aria-valuemin="0" aria-valuemax="100">
+                        <div class="progress-bar" style="width: {{ $handoverSummary['progress'] }}%"></div>
+                    </div>
+                @else
+                    <p class="small text-body-secondary mb-0">Start a checklist to track delivery, client training, access, and sign-off.</p>
+                @endif
             </div>
-        @endforeach
-    </div>
+            <a class="btn btn-outline-primary" href="#client-handover">Review handover</a>
+        </div>
+    </section>
+
+    <nav class="nav nav-pills flex-wrap gap-2 mb-4" aria-label="Delivery workspace sections">
+        <a class="nav-link" href="#client-handover">Handover</a>
+        <a class="nav-link" href="#client-approvals">Approvals</a>
+        <a class="nav-link" href="#project-documents">Documents</a>
+        <a class="nav-link" href="#delivery-checklists">Checklists</a>
+        <a class="nav-link" href="#project-risks">Risks</a>
+    </nav>
 
     <div class="row g-4">
         <div class="col-xl-8">
@@ -55,10 +79,13 @@
                 </div>
             </div>
 
-            <div class="card mb-4">
+            <div class="card mb-4" id="client-approvals">
                 <div class="card-header d-flex justify-content-between align-items-center">
                     <h2 class="h5 mb-0">Client approvals</h2>
                     <button class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#approval-create-modal">Request approval</button>
+                </div>
+                <div class="card-body border-bottom py-2">
+                    <p class="small text-body-secondary mb-0">Approval titles, descriptions, and client responses are shared with the customer.</p>
                 </div>
                 <div class="list-group list-group-flush">
                     @forelse ($project->approvals as $approval)
@@ -69,11 +96,20 @@
                             </div>
                             @if ($approval->description)<p class="mt-2 mb-1">{{ $approval->description }}</p>@endif
                             @if ($approval->customer_response)<p class="small mb-0"><strong>Response:</strong> {{ $approval->customer_response }}</p>@endif
+                            @if ($approval->requires_signature && $approval->status === 'approved')
+                                <p class="small text-success mt-2 mb-0">
+                                    Signed by {{ $approval->signer_name ?: $approval->respondedBy?->name ?: 'client' }}
+                                    @if ($approval->responded_at) on {{ $approval->responded_at->format('M j, Y g:i A') }}@endif
+                                </p>
+                            @endif
                             @if ($approval->status === 'pending')
                                 <form class="row g-2 mt-2" method="POST" action="{{ route('projects.enhancements.approvals.respond', [$project, $approval]) }}">
                                     @csrf @method('PATCH')
                                     <div class="col-md-4"><select class="form-select form-select-sm" name="status"><option value="approved">Approve</option><option value="changes_requested">Request changes</option><option value="rejected">Reject</option></select></div>
-                                    <div class="col-md-6"><input class="form-control form-control-sm" name="customer_response" placeholder="Internal/client response"></div>
+                                    @if ($approval->requires_signature)
+                                        <div class="col-md-4"><input class="form-control form-control-sm" name="signer_name" maxlength="180" placeholder="Authorized signatory" aria-label="Authorized signatory"></div>
+                                    @endif
+                                    <div class="col-md-{{ $approval->requires_signature ? 2 : 6 }}"><input class="form-control form-control-sm" name="customer_response" placeholder="Client-facing note"></div>
                                     <div class="col-md-2"><button class="btn btn-sm btn-outline-primary w-100">Save</button></div>
                                 </form>
                             @endif
@@ -84,34 +120,41 @@
                 </div>
             </div>
 
-            <div class="card mb-4">
+            <div class="card mb-4" id="project-documents">
                 <div class="card-header d-flex justify-content-between align-items-center">
                     <h2 class="h5 mb-0">Project documents</h2>
                     <button class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#document-upload-modal">Upload document</button>
                 </div>
                 <div class="list-group list-group-flush">
-                    @forelse ($project->projectDocuments as $document)
-                        <div class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2">
-                            <div>
-                                <strong>{{ $document->title }}</strong>
-                                <span class="badge text-bg-light border ms-1">{{ ucfirst($document->category) }}</span>
-                                @if ($document->visible_to_customer)<span class="badge text-bg-success ms-1">Customer visible</span>@endif
+                    @foreach ([true => 'Shared with client', false => 'Staff only'] as $visibility => $label)
+                        <div class="list-group-item bg-body-tertiary fw-semibold">{{ $label }}</div>
+                        @forelse ($project->projectDocuments->where('visible_to_customer', $visibility) as $document)
+                            <div class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2">
+                                <div>
+                                    <strong>{{ $document->title }}</strong>
+                                    <span class="badge text-bg-light border ms-1">{{ ucfirst($document->category) }}</span>
+                                    @if ($document->expires_at && $document->expires_at->lessThanOrEqualTo(today()->addDays(30)))
+                                        <span class="badge {{ $document->expires_at->isBefore(today()) ? 'text-bg-danger' : 'text-bg-warning' }} ms-1">
+                                            {{ $document->expires_at->isBefore(today()) ? 'Expired' : 'Expires soon' }} · {{ $document->expires_at->format('M j, Y') }}
+                                        </span>
+                                    @endif
+                                </div>
+                                <a class="btn btn-sm btn-outline-primary" href="{{ route('projects.enhancements.documents.download', [$project, $document]) }}">Download</a>
                             </div>
-                            <a class="btn btn-sm btn-outline-primary" href="{{ route('projects.enhancements.documents.download', [$project, $document]) }}">Download</a>
-                        </div>
-                    @empty
-                        <p class="list-group-item text-body-secondary mb-0">No project documents uploaded.</p>
-                    @endforelse
+                        @empty
+                            <p class="list-group-item text-body-secondary mb-0">No {{ strtolower($label) }} documents.</p>
+                        @endforelse
+                    @endforeach
                 </div>
             </div>
 
-            <div class="card mb-4">
+            <div class="card mb-4" id="delivery-checklists">
                 <div class="card-header d-flex justify-content-between align-items-center">
                     <h2 class="h5 mb-0">Delivery checklists</h2>
                     <button class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#checklist-create-modal">New checklist</button>
                 </div>
                 <div class="card-body">
-                    @forelse ($project->checklists as $checklist)
+                    @forelse ($project->checklists->reject(fn ($item) => strcasecmp(trim($item->title), 'Client handover') === 0) as $checklist)
                         <h3 class="h6">{{ $checklist->title }}</h3>
                         @foreach ($checklist->items as $item)
                             <form method="POST" action="{{ route('projects.enhancements.checklists.toggle', [$project, $item]) }}" class="mb-2">
@@ -127,7 +170,89 @@
                 </div>
             </div>
 
-            <div class="card mb-4">
+            @php($handoverChecklist = $handoverSummary['checklist'])
+            <section class="card mb-4" aria-labelledby="client-handover-heading" id="client-handover">
+                <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <div>
+                        <h2 class="h5 mb-1" id="client-handover-heading">Client handover</h2>
+                        <p class="small text-body-secondary mb-0">Prepare the website, access, documentation, training, and sign-off for delivery.</p>
+                    </div>
+                    @if (!$handoverChecklist)
+                        <form method="POST" action="{{ route('projects.enhancements.handover.start', $project) }}">
+                            @csrf
+                            <button class="btn btn-sm btn-primary" type="submit">
+                                <i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>Start handover
+                            </button>
+                        </form>
+                    @endif
+                </div>
+                <div class="card-body">
+                    @if ($handoverChecklist)
+                        <div class="d-flex justify-content-between small mb-1">
+                            <span>{{ $handoverSummary['completed_count'] }} of {{ $handoverSummary['required_count'] }} required items complete</span>
+                            <strong>{{ $handoverSummary['progress'] }}%</strong>
+                        </div>
+                        <div class="progress mb-3" role="progressbar" aria-label="Client handover progress"
+                            aria-valuenow="{{ $handoverSummary['progress'] }}" aria-valuemin="0" aria-valuemax="100">
+                            <div class="progress-bar" style="width: {{ $handoverSummary['progress'] }}%"></div>
+                        </div>
+                        @foreach ($handoverSummary['items'] as $item)
+                            @if ($item->title === 'Client sign-off recorded')
+                                <div class="py-2 border-bottom">
+                                    <i class="bi {{ $item->is_completed ? 'bi-check-square text-success' : 'bi-hourglass-split text-body-secondary' }} me-2" aria-hidden="true"></i>
+                                    {{ $item->title }}
+                                    <span class="small text-body-secondary">{{ $item->is_completed ? 'Approved' : 'Waiting for customer approval' }}</span>
+                                </div>
+                            @else
+                                <form method="POST" action="{{ route('projects.enhancements.checklists.toggle', [$project, $item]) }}"
+                                    class="d-flex align-items-center gap-2 py-2 border-bottom">
+                                    @csrf @method('PATCH')
+                                    <button class="btn btn-sm {{ $item->is_completed ? 'btn-success' : 'btn-outline-secondary' }}"
+                                        type="submit" aria-pressed="{{ $item->is_completed ? 'true' : 'false' }}">
+                                        <i class="bi {{ $item->is_completed ? 'bi-check-square' : 'bi-square' }} me-1" aria-hidden="true"></i>
+                                        {{ $item->title }}
+                                    </button>
+                                </form>
+                            @endif
+                        @endforeach
+                        @if ($handoverSummary['ready_for_signoff'])
+                            <form method="POST" action="{{ route('projects.enhancements.handover.approval', $project) }}" class="mt-3">
+                                @csrf
+                                <button class="btn btn-primary" type="submit">Request client sign-off</button>
+                                <div class="form-text">The client approves from their project portal. The sign-off name, account, and timestamp are recorded.</div>
+                            </form>
+                        @elseif ($handoverSummary['approval']?->status === 'pending')
+                            <div class="alert alert-info mt-3 mb-0" role="status">Waiting for the client to review and sign off.</div>
+                        @elseif ($handoverSummary['approval']?->status === 'approved')
+                            <div class="alert alert-success mt-3 mb-0" role="status">
+                                Handover signed by {{ $handoverSummary['approval']->signer_name ?: $handoverSummary['approval']->respondedBy?->name ?: 'client' }}
+                                @if ($handoverSummary['approval']->responded_at) on {{ $handoverSummary['approval']->responded_at->format('M j, Y g:i A') }}@endif.
+                            </div>
+                        @endif
+                    @else
+                        <p class="mb-0">Start a guided checklist for website testing, domain and hosting ownership, secure access transfer, source files, backups, client training, support terms, and acceptance.</p>
+                    @endif
+                    @if (in_array($handoverSummary['deadline_state'], ['overdue', 'due_soon'], true))
+                        <div class="alert {{ $handoverSummary['deadline_state'] === 'overdue' ? 'alert-danger' : 'alert-warning' }} mt-3 mb-0" role="status">
+                            Handover target {{ $handoverSummary['deadline_state'] === 'overdue' ? 'passed' : 'is within 7 days' }}:
+                            {{ $handoverSummary['deadline']->format('M j, Y') }}.
+                        </div>
+                    @endif
+                    @foreach ($handoverSummary['expiring_documents'] as $document)
+                        <div class="alert {{ $document->expires_at->isBefore(today()) ? 'alert-danger' : 'alert-warning' }} mt-3 mb-0" role="status">
+                            {{ $document->title }} {{ $document->expires_at->isBefore(today()) ? 'expired' : 'expires within 30 days' }}
+                            ({{ $document->expires_at->format('M j, Y') }}).
+                            @unless ($document->visible_to_customer) This document is staff-only.@endunless
+                        </div>
+                    @endforeach
+                    <div class="alert alert-info small mt-3 mb-0" role="note">
+                        Upload handover files in Project documents and mark them customer-visible when appropriate.
+                        Never store passwords here; transfer access through an approved password manager.
+                    </div>
+                </div>
+            </section>
+
+            <div class="card mb-4" id="project-risks">
                 <div class="card-header d-flex justify-content-between align-items-center">
                     <h2 class="h5 mb-0">Risks &amp; issues</h2>
                     <button class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#risk-create-modal">Add risk</button>
@@ -156,6 +281,9 @@
         </div>
 
         <div class="col-xl-4">
+            <details class="card">
+                <summary class="card-header fw-semibold">More operations <span class="badge text-bg-light border ms-1">Staff only</span></summary>
+                <div class="card-body p-2">
             <div class="card mb-4">
                 <div class="card-header d-flex justify-content-between"><h2 class="h5 mb-0">Profitability</h2></div>
                 <div class="card-body">
@@ -200,6 +328,51 @@
                 </div>
             </div>
 
+            <div class="card mb-4">
+                <div class="card-header"><h2 class="h5 mb-0">Customer revision requests</h2></div>
+                <div class="list-group list-group-flush">
+                    @forelse ($project->revisionRequests as $revisionRequest)
+                        <article class="list-group-item">
+                            <div class="d-flex flex-wrap justify-content-between gap-2">
+                                <div>
+                                    <h3 class="h6 mb-1">{{ $revisionRequest->customer?->name ?? 'Customer' }} · {{ $revisionRequest->created_at->format('M j, Y g:i A') }}</h3>
+                                    <span class="badge text-bg-light border">{{ \App\Models\ProjectRevisionRequest::STATUSES[$revisionRequest->status] ?? $revisionRequest->status }}</span>
+                                </div>
+                            </div>
+                            @if ($revisionRequest->description)<p class="text-pre-line mt-2 mb-2">{{ $revisionRequest->description }}</p>@endif
+                            @if ($revisionRequest->attachments->isNotEmpty())
+                                <div class="d-flex flex-wrap gap-2 mb-3">
+                                    @foreach ($revisionRequest->attachments as $attachment)
+                                        <a class="btn btn-sm btn-outline-secondary" href="{{ route('projects.enhancements.revision-requests.attachments.show', [$project, $revisionRequest, $attachment]) }}">
+                                            <i class="bi bi-image me-1" aria-hidden="true"></i>{{ $attachment->original_name }}
+                                        </a>
+                                    @endforeach
+                                </div>
+                            @endif
+                            @if ($revisionRequest->staff_response)<p class="small text-body-secondary"><strong>Previous response:</strong> {{ $revisionRequest->staff_response }}</p>@endif
+                            <form method="POST" action="{{ route('projects.enhancements.revision-requests.respond', [$project, $revisionRequest]) }}" class="row g-2">
+                                @csrf @method('PATCH')
+                                <div class="col-md-3">
+                                    <label class="visually-hidden" for="revision-status-{{ $revisionRequest->id }}">Request status</label>
+                                    <select class="form-select form-select-sm" id="revision-status-{{ $revisionRequest->id }}" name="status" required>
+                                        @foreach (\App\Models\ProjectRevisionRequest::STATUSES as $status => $label)
+                                            <option value="{{ $status }}" @selected($revisionRequest->status === $status)>{{ $label }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                                <div class="col-md-7">
+                                    <label class="visually-hidden" for="revision-response-{{ $revisionRequest->id }}">Response to customer</label>
+                                    <input class="form-control form-control-sm" id="revision-response-{{ $revisionRequest->id }}" name="staff_response" maxlength="5000" value="{{ $revisionRequest->staff_response }}" placeholder="Reply to the customer">
+                                </div>
+                                <div class="col-md-2"><button class="btn btn-sm btn-primary w-100">Save response</button></div>
+                            </form>
+                        </article>
+                    @empty
+                        <p class="list-group-item text-body-secondary mb-0">No customer revision requests yet.</p>
+                    @endforelse
+                </div>
+            </div>
+
             <div class="card">
                 <div class="card-header"><h2 class="h5 mb-0">Customer feedback</h2></div>
                 <div class="card-body">
@@ -211,6 +384,8 @@
                     @endforelse
                 </div>
             </div>
+                </div>
+            </details>
         </div>
     </div>
 </div>
@@ -236,7 +411,9 @@
 <div class="modal-body">
 <label class="form-label">Approval type</label><select class="form-select mb-3" name="type">@foreach (['quotation','requirement','milestone','deliverable'] as $type)<option value="{{ $type }}">{{ ucfirst($type) }}</option>@endforeach</select>
 <label class="form-label">Title</label><input class="form-control mb-3" name="title" required>
-<label class="form-label">Description</label><textarea class="form-control" name="description" rows="4"></textarea></div>
+<label class="form-label">Description</label><textarea class="form-control mb-3" name="description" rows="4"></textarea>
+<div class="form-check"><input class="form-check-input" type="checkbox" name="requires_signature" value="1" id="approval-requires-signature"><label class="form-check-label" for="approval-requires-signature">Require client sign-off</label></div>
+<div class="form-text">When enabled, approval requires the client’s authorized name and is recorded with their account and response time.</div></div>
 <div class="modal-footer"><button class="btn btn-primary">Add approval request</button></div></form></div></div></div>
 
 <div class="modal fade" id="document-upload-modal" tabindex="-1"><div class="modal-dialog"><div class="modal-content">
@@ -244,9 +421,14 @@
 <div class="modal-header"><h2 class="modal-title h5">Upload project document</h2><button class="btn-close" data-bs-dismiss="modal"></button></div>
 <div class="modal-body">
 <label class="form-label">Title</label><input class="form-control mb-3" name="title" required>
-<label class="form-label">Category</label><select class="form-select mb-3" name="category">@foreach (['contract','drawing','handover','warranty','meeting','other'] as $category)<option value="{{ $category }}">{{ ucfirst($category) }}</option>@endforeach</select>
+<label class="form-label" for="document-category">Category</label><select class="form-select mb-3" id="document-category" name="category" data-document-category>@foreach (['contract','drawing','handover','warranty','meeting','other'] as $category)<option value="{{ $category }}">{{ ucfirst($category) }}</option>@endforeach</select>
 <div class="row g-2 mb-3"><div class="col"><label class="form-label">Document date</label><input class="form-control" type="date" name="document_date"></div><div class="col"><label class="form-label">Expires</label><input class="form-control" type="date" name="expires_at"></div></div>
-<div class="form-check mb-3"><input class="form-check-input" type="checkbox" name="visible_to_customer" value="1" id="document-visible"><label class="form-check-label" for="document-visible">Visible to customer</label></div>
+<div class="form-check mb-1"><input class="form-check-input" type="checkbox" name="visible_to_customer" value="1" id="document-visible"><label class="form-check-label" for="document-visible">Share with customer</label></div>
+<div class="form-text mb-3">Documents are staff-only by default.</div>
+<div class="border rounded p-3 mb-3" data-contract-approval-option>
+    <div class="form-check"><input class="form-check-input" type="checkbox" name="request_client_approval" value="1" id="contract-requires-approval"><label class="form-check-label fw-semibold" for="contract-requires-approval">Request client sign-off for this contract</label></div>
+    <div class="form-text">Optional for B2B. The contract is shared with the customer, who approves it from their account using an authorized name.</div>
+</div>
 <label class="form-label">File</label><input class="form-control" type="file" name="file" required></div>
 <div class="modal-footer"><button class="btn btn-primary">Upload</button></div></form></div></div></div>
 
@@ -265,4 +447,22 @@
 <label class="form-label">Mitigation</label><textarea class="form-control mb-3" name="mitigation" rows="3"></textarea>
 <label class="form-label">Due date</label><input class="form-control" type="date" name="due_on"></div>
 <div class="modal-footer"><button class="btn btn-primary">Add risk</button></div></form></div></div></div>
+<script>
+    (() => {
+        const category = document.querySelector('[data-document-category]');
+        const approvalOption = document.querySelector('[data-contract-approval-option]');
+        const approvalCheckbox = document.getElementById('contract-requires-approval');
+
+        if (!category || !approvalOption || !approvalCheckbox) return;
+
+        const updateContractApprovalVisibility = () => {
+            const isContract = category.value === 'contract';
+            approvalOption.hidden = !isContract;
+            if (!isContract) approvalCheckbox.checked = false;
+        };
+
+        category.addEventListener('change', updateContractApprovalVisibility);
+        updateContractApprovalVisibility();
+    })();
+</script>
 @endsection

@@ -936,14 +936,20 @@ class BillingInventoryReportsTest extends TestCase
     {
         Mail::fake();
         $staff = $this->adminUser();
+        $project = Project::query()->create(['name' => 'Acceptance email project']);
         $document = $this->createIssuedInvoice(
-            Project::query()->create(['name' => 'Acceptance email project']),
+            $project,
             125,
             'quotation',
             'accepted-customer@example.test',
             'Accepted customer',
-            'sent',
+            'draft',
         );
+
+        $this->actingAs($staff)
+            ->post(route('billing.documents.quotation-status', $document), ['status' => 'sent'])
+            ->assertRedirect(route('billing.documents.show', $document));
+        $this->assertSame('awaiting_approval', $project->fresh()->planning_status);
 
         $this->actingAs($staff)
             ->post(route('billing.documents.quotation-status', $document), ['status' => 'accepted'])
@@ -953,6 +959,11 @@ class BillingInventoryReportsTest extends TestCase
         $invoice = $document->fresh();
         $this->assertSame('invoice', $invoice->type);
         $this->assertSame('issued', $invoice->status);
+        $this->assertSame('approved', $project->fresh()->planning_status);
+        $this->assertDatabaseHas('project_activities', [
+            'project_id' => $project->id,
+            'summary' => 'Project status updated after quotation '.$document->number,
+        ]);
         Mail::assertSent(
             InvoiceMail::class,
             fn (InvoiceMail $mail): bool => $mail->hasTo('accepted-customer@example.test')
@@ -969,8 +980,10 @@ class BillingInventoryReportsTest extends TestCase
     public function test_signed_customer_acceptance_automatically_creates_and_emails_an_invoice(): void
     {
         Mail::fake();
+        $this->seed(PlannerRoleSeeder::class);
+        $project = Project::query()->create(['name' => 'Signed acceptance project']);
         $document = $this->createIssuedInvoice(
-            Project::query()->create(['name' => 'Signed acceptance project']),
+            $project,
             75,
             'quotation',
             'signed-customer@example.test',
@@ -990,10 +1003,53 @@ class BillingInventoryReportsTest extends TestCase
         $invoice = $document->fresh();
         $this->assertSame('invoice', $invoice->type);
         $this->assertSame('issued', $invoice->status);
+        $this->assertSame('approved', $project->fresh()->planning_status);
         Mail::assertSent(
             InvoiceMail::class,
             fn (InvoiceMail $mail): bool => $mail->hasTo($invoice->customer_email),
         );
+    }
+
+    public function test_signed_quotation_requires_client_confirmation_and_records_the_signatory(): void
+    {
+        Mail::fake();
+        $this->seed(PlannerRoleSeeder::class);
+        $project = Project::query()->create(['name' => 'Signed B2B quotation project']);
+        $quotation = $this->createIssuedInvoice(
+            $project,
+            125,
+            'quotation',
+            'b2b-customer@example.test',
+            'B2B customer',
+            'sent',
+        );
+        $quotation->update(['requires_client_signoff' => true]);
+        $url = \Illuminate\Support\Facades\URL::signedRoute('billing.quotations.respond', [
+            'document' => $quotation,
+            'status' => 'accepted',
+        ]);
+
+        $this->get($url)
+            ->assertOk()
+            ->assertSee('Client sign-off required')
+            ->assertSee('Authorized signatory name');
+        $this->assertDatabaseHas('billing_documents', [
+            'id' => $quotation->id,
+            'status' => 'sent',
+        ]);
+
+        $this->post($url, [
+            'signer_name' => 'Jordan Lee',
+            'acceptance_confirmed' => '1',
+        ])->assertOk()
+            ->assertSee('Quotation accepted')
+            ->assertSee('Jordan Lee');
+
+        $invoice = $quotation->fresh();
+        $this->assertSame('invoice', $invoice->type);
+        $this->assertSame('Jordan Lee', $invoice->client_signoff_name);
+        $this->assertNotNull($invoice->client_signoff_at);
+        $this->assertNull($invoice->client_signoff_user_id);
     }
 
     public function test_customer_acceptance_from_their_account_automatically_creates_and_emails_an_invoice(): void
@@ -1933,9 +1989,25 @@ class BillingInventoryReportsTest extends TestCase
             ->get(route('billing.create', ['type' => 'quotation', 'project_id' => $project->id]))
             ->assertOk()
             ->assertSee('Project scope and terms')
+            ->assertSee('Project proposal')
+            ->assertSee('name="project_proposal"', false)
+            ->assertSee('data-project-scope-command="insertUnorderedList"', false)
             ->assertSee('Revision rounds included (maximum 3)')
             ->assertSee('Target completion date')
-            ->assertSee('Payment schedule');
+            ->assertSee('Payment schedule')
+            ->assertSee('payment_milestones[0][due_date]', false)
+            ->assertSee('payment_milestones[0][payment_method]', false)
+            ->assertSee('Choose later')
+            ->assertSee('Cash')
+            ->assertSee('Bank transfer')
+            ->assertSee('Build a milestone schedule')
+            ->assertSee('Use custom wording')
+            ->assertSee('Accepted payment methods')
+            ->assertSee('Maintenance and support fee')
+            ->assertSee('Optional paid maintenance')
+            ->assertSee('Maintenance fee (RM)')
+            ->assertSee('Quotation wording')
+            ->assertSee('project_payment_methods[]', false);
 
         $this->post(route('billing.store'), [
             'type' => 'quotation',
@@ -1943,10 +2015,17 @@ class BillingInventoryReportsTest extends TestCase
             'customer_name' => 'Website customer',
             'customer_email' => 'website-customer@example.test',
             'issue_date' => now()->toDateString(),
-            'project_scope' => 'Five responsive pages and a contact form.',
+            'project_proposal' => 'A responsive website that improves mobile enquiries and makes services easier to find.',
+            'project_scope' => '<ul><li>Five responsive pages</li><li>A contact form</li></ul><script>alert(1)</script>',
             'included_revision_rounds' => 3,
             'project_due_date' => now()->addMonth()->toDateString(),
-            'payment_terms' => '40% deposit and the balance before launch.',
+            'payment_terms' => "Payment schedule:\nDeposit: 40%, due Dec 10, 2026, via Cash\nBalance: 60%, due Dec 31, 2026, via Bank transfer.",
+            'project_payment_methods' => ['duitnow'],
+            'payment_milestones' => [
+                ['stage' => 'Deposit', 'amount' => 40, 'amount_type' => 'percent', 'due_date' => '2026-12-10', 'payment_method' => 'cash'],
+                ['stage' => 'Balance', 'amount' => 60, 'amount_type' => 'percent', 'due_date' => '2026-12-31', 'payment_method' => 'bank_transfer'],
+            ],
+            'project_maintenance_terms' => 'RM120 per month for updates and monitoring; server recovery quoted separately.',
             'tax_rate' => 0,
             'items' => [[
                 'description' => 'Website design and development',
@@ -1956,12 +2035,21 @@ class BillingInventoryReportsTest extends TestCase
         ])->assertRedirect();
 
         $quotation = BillingDocument::query()->where('type', 'quotation')->firstOrFail();
+        $this->assertSame('<ul><li>Five responsive pages</li><li>A contact form</li></ul>', $quotation->project_scope);
         $this->actingAs($admin)
             ->get(route('billing.documents.show', $quotation))
             ->assertOk()
-            ->assertSee('Five responsive pages and a contact form.')
+            ->assertSee('A responsive website that improves mobile enquiries and makes services easier to find.')
+            ->assertSee('<ul><li>Five responsive pages</li><li>A contact form</li></ul>', false)
+            ->assertDontSee('alert(1)')
             ->assertSee('Up to 3 revision rounds are included.')
-            ->assertSee('40% deposit and the balance before launch.')
+            ->assertSee('Deposit: 40%, due Dec 10, 2026, via Cash')
+            ->assertSee('Balance: 60%, due Dec 31, 2026, via Bank transfer.')
+            ->assertSee('via Cash')
+            ->assertSee('<br />', false)
+            ->assertSee('DuitNow, Cash, Bank transfer')
+            ->assertSee('RM120 per month for updates and monitoring; server recovery quoted separately.')
+            ->assertSee('Outages or data loss caused by client/third-party changes')
             ->assertSee('Hosting, domain registration, third-party services, and ongoing maintenance are excluded');
 
         $this->get(route('billing.documents.pdf', $quotation))->assertOk();
@@ -1971,10 +2059,13 @@ class BillingInventoryReportsTest extends TestCase
             'customer_name' => 'Website customer',
             'customer_email' => 'website-customer@example.test',
             'issue_date' => now()->toDateString(),
+            'project_proposal' => 'A refreshed site with a streamlined enquiry journey.',
             'project_scope' => 'Five responsive pages, a contact form, and basic SEO.',
             'included_revision_rounds' => 2,
             'project_due_date' => now()->addMonths(2)->toDateString(),
             'payment_terms' => '50% deposit and 50% before launch.',
+            'project_payment_methods' => ['card'],
+            'project_maintenance_terms' => 'RM150 per month for security updates.',
             'tax_rate' => 0,
             'items' => [[
                 'description' => 'Website design and development',
@@ -1985,8 +2076,11 @@ class BillingInventoryReportsTest extends TestCase
 
         $quotation->refresh();
         $this->assertSame(2, $quotation->included_revision_rounds);
+        $this->assertSame('A refreshed site with a streamlined enquiry journey.', $quotation->project_proposal);
         $this->assertSame('Five responsive pages, a contact form, and basic SEO.', $quotation->project_scope);
         $this->assertSame('50% deposit and 50% before launch.', $quotation->payment_terms);
+        $this->assertSame(['card'], $quotation->project_payment_methods);
+        $this->assertSame('RM150 per month for security updates.', $quotation->project_maintenance_terms);
     }
 
     public function test_project_quotation_rejects_more_than_three_revision_rounds(): void

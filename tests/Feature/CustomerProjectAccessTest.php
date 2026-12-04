@@ -8,15 +8,97 @@ use App\Models\Event;
 use App\Models\FlowChart;
 use App\Models\InventoryPart;
 use App\Models\Project;
+use App\Models\ProjectRevisionRequest;
 use App\Models\RepairTicket;
 use App\Models\User;
 use Database\Seeders\PlannerRoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class CustomerProjectAccessTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_customer_can_submit_revision_notes_and_images_and_staff_can_respond(): void
+    {
+        $this->seed(PlannerRoleSeeder::class);
+        Storage::fake('local');
+        $customer = User::factory()->create(['email' => 'revision-customer@example.test']);
+        $customer->assignRole('customer');
+        $outsider = User::factory()->create(['email' => 'revision-outsider@example.test']);
+        $outsider->assignRole('customer');
+        $staff = User::factory()->create();
+        $staff->assignRole('admin');
+        $project = Project::create([
+            'name' => 'Website revision project',
+            'customer_user_id' => $customer->id,
+        ]);
+
+        $this->actingAs($customer)
+            ->get(route('projects.show', $project))
+            ->assertOk()
+            ->assertSee('Request a revision')
+            ->assertSee('Reference images (optional, up to 8)');
+
+        $this->actingAs($customer)->post(route('projects.enhancements.revision-requests.store', $project), [
+            'description' => 'Please make the hero heading larger.',
+            'photos' => [UploadedFile::fake()->image('hero-reference.png')],
+        ])->assertRedirect(route('projects.show', $project))
+            ->assertSessionHasNoErrors();
+
+        $revisionRequest = ProjectRevisionRequest::query()->firstOrFail();
+        $attachment = $revisionRequest->attachments()->firstOrFail();
+        Storage::disk('local')->assertExists($attachment->path);
+
+        $this->get(route('projects.enhancements.revision-requests.attachments.show', [$project, $revisionRequest, $attachment]))
+            ->assertOk();
+        $this->actingAs($outsider)
+            ->get(route('projects.enhancements.revision-requests.attachments.show', [$project, $revisionRequest, $attachment]))
+            ->assertNotFound();
+
+        $this->actingAs($staff)
+            ->get(route('projects.enhancements', $project))
+            ->assertOk()
+            ->assertSee('Customer revision requests')
+            ->assertSee('Please make the hero heading larger.')
+            ->assertSee('hero-reference.png');
+        $this->patch(route('projects.enhancements.revision-requests.respond', [$project, $revisionRequest]), [
+            'status' => 'in_progress',
+            'staff_response' => 'We will include this in the next revision.',
+        ])->assertRedirect();
+
+        $this->actingAs($customer)
+            ->get(route('projects.show', $project))
+            ->assertOk()
+            ->assertSee('In progress')
+            ->assertSee('We will include this in the next revision.');
+
+        $this->actingAs($outsider)
+            ->post(route('projects.enhancements.revision-requests.store', $project), [
+                'description' => 'Should not be accepted.',
+            ])
+            ->assertNotFound();
+    }
+
+    public function test_revision_request_requires_text_or_an_image(): void
+    {
+        $this->seed(PlannerRoleSeeder::class);
+        $customer = User::factory()->create(['email' => 'revision-empty@example.test']);
+        $customer->assignRole('customer');
+        $project = Project::create([
+            'name' => 'Empty revision request project',
+            'customer_user_id' => $customer->id,
+        ]);
+
+        $this->actingAs($customer)
+            ->from(route('projects.show', $project))
+            ->post(route('projects.enhancements.revision-requests.store', $project), [])
+            ->assertRedirect(route('projects.show', $project))
+            ->assertSessionHasErrors('description');
+        $this->assertDatabaseCount('project_revision_requests', 0);
+    }
 
     public function test_customer_only_sees_projects_linked_to_their_profile_or_their_repair_tickets(): void
     {
@@ -27,6 +109,7 @@ class CustomerProjectAccessTest extends TestCase
             'name' => 'Directly linked project',
             'description' => 'Customer-facing summary',
             'requirements_notes' => 'Customer-approved project scope.',
+            'planning_status' => 'development',
         ]);
         $ticketProject = Project::create(['name' => 'Ticket-linked project']);
         $hiddenProject = Project::create(['name' => 'Another customer project']);
@@ -178,6 +261,9 @@ class CustomerProjectAccessTest extends TestCase
         $projectResponse = $this->get(route('projects.show', $linkedProject))
             ->assertOk()
             ->assertSee('Customer-facing summary')
+            ->assertSee('Project progress')
+            ->assertSee('Development')
+            ->assertSee('aria-current="step"', false)
             ->assertDontSee('Estimated total')
             ->assertDontSee('Edit project')
             ->assertSee('Customer-approved project scope.')

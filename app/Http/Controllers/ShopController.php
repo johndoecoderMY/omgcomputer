@@ -128,8 +128,12 @@ class ShopController extends Controller
 
     private function customPcBuilderView(?CustomPcBuildDraft $draft = null): View
     {
-        $componentTypes = array_slice($this->customPcBuilderComponentTypes(), 0, 10);
-        $additionalComponentTypes = ['peripheral', 'other'];
+        $componentTypes = [
+            ...array_slice($this->customPcBuilderComponentTypes(), 0, 10),
+            'laptop',
+            'peripheral',
+        ];
+        $additionalComponentTypes = ['other'];
         $selectedPartIds = collect(session()->getOldInput('items', $draft?->form_data['items'] ?? []))
             ->filter(fn (mixed $item): bool => is_array($item))
             ->pluck('custom_pc_component_id')
@@ -249,7 +253,10 @@ class ShopController extends Controller
         $buildGroups = $lines->groupBy('build_group')->values();
         foreach ($buildGroups as $buildIndex => $buildLines) {
             $descriptionLines[] = '';
-            $descriptionLines[] = 'PC '.($buildIndex + 1);
+            $isLaptop = $buildLines->contains(fn (array $line): bool => (
+                (string) ($components->get($line['custom_pc_component_id'])?->type ?? '') === 'laptop'
+            ));
+            $descriptionLines[] = ($isLaptop ? 'Laptop ' : 'PC ').($buildIndex + 1);
             foreach ($buildLines as $line) {
                 $component = $components->get($line['custom_pc_component_id']);
                 $descriptionLines[] = sprintf(
@@ -336,6 +343,9 @@ class ShopController extends Controller
     private function customPcBuilderDraftRules(): array
     {
         return [
+            'device_type' => ['nullable', 'string', 'in:pc,laptop'],
+            'device_types' => ['nullable', 'array', 'max:50'],
+            'device_types.*' => ['nullable', 'string', 'in:pc,laptop'],
             'build_name' => ['nullable', 'string', 'max:255'],
             'intended_use' => ['nullable', 'string', 'max:1000'],
             'customer_name' => ['nullable', 'string', 'max:255'],
@@ -344,6 +354,10 @@ class ShopController extends Controller
             'customer_address' => ['nullable', 'string', 'max:2000'],
             'due_date' => ['nullable', 'date'],
             'notes' => ['nullable', 'string', 'max:5000'],
+            'device_details' => ['nullable', 'array', 'max:50'],
+            'device_details.*.brand' => ['nullable', 'string', 'max:100'],
+            'device_details.*.model' => ['nullable', 'string', 'max:150'],
+            'device_details.*.specifications' => ['nullable', 'string', 'max:1000'],
             'tax_rate' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'discount_amount' => ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:9999999999.99'],
             'items' => ['nullable', 'array', 'max:50'],
@@ -1661,6 +1675,7 @@ class ShopController extends Controller
             'operating_system',
             'software',
             'peripheral',
+            'laptop',
             'other',
         ];
     }
