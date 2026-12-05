@@ -340,6 +340,9 @@ class PublicContactTest extends TestCase
             ->assertOk()
             ->assertSee('Computers and computer parts')
             ->assertSee('custom-built or configured computers')
+            ->assertSee('a computer that will not power on or start')
+            ->assertSee('RAM or another component that fails testing')
+            ->assertSee('valid reasons to ask us to assess')
             ->assertSee('Website and other project work')
             ->assertSee('project-specific cancellation terms');
 
@@ -348,6 +351,7 @@ class PublicContactTest extends TestCase
             ->assertOk()
             ->assertSee('Komputer dan komponen komputer')
             ->assertSee('Laman web dan kerja projek lain')
+            ->assertSee('RAM atau komponen lain yang gagal ujian')
             ->assertSee('berubah fikiran');
 
         $this->withSession(['public_locale' => 'zh_CN'])
@@ -355,6 +359,7 @@ class PublicContactTest extends TestCase
             ->assertOk()
             ->assertSee('电脑及电脑配件')
             ->assertSee('网站及其他项目工作')
+            ->assertSee('内存或其他组件未通过测试')
             ->assertSee('改变主意');
     }
 
@@ -371,7 +376,10 @@ class PublicContactTest extends TestCase
             ->assertSee('OneStop courier')
             ->assertSee('within approximately 7 km')
             ->assertSee('company car')
-            ->assertSee('Live courier updates are not shown on this website');
+            ->assertSee('Live courier updates are not shown on this website')
+            ->assertSee('Return shipping')
+            ->assertSee('who is responsible for any return-shipping charge')
+            ->assertSee(route('refund-policy'), false);
 
         $this->get(route('refund-policy'))
             ->assertOk()
@@ -381,7 +389,8 @@ class PublicContactTest extends TestCase
             ->get(route('shipping-policy'))
             ->assertOk()
             ->assertSee('kereta syarikat')
-            ->assertSee('kurier OneStop');
+            ->assertSee('kurier OneStop')
+            ->assertSee('Penghantaran pemulangan');
 
         $this->withSession(['public_locale' => 'ms'])
             ->get(route('privacy'))
@@ -393,7 +402,8 @@ class PublicContactTest extends TestCase
             ->get(route('shipping-policy'))
             ->assertOk()
             ->assertSee('公司车辆配送')
-            ->assertSee('OneStop 快递');
+            ->assertSee('OneStop 快递')
+            ->assertSee('退货运输');
 
         $this->withSession(['public_locale' => 'zh_CN'])
             ->get(route('privacy'))

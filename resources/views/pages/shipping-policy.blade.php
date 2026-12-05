@@ -1,7 +1,7 @@
 @extends('layouts.guest')
 
 @section('title', 'Shipping Policy')
-@section('meta_description', 'Review delivery, shipping, collection, and order fulfilment details for purchases from the OMG Computer online shop.')
+@section('meta_description', 'Review delivery, shipping, returns, collection, and order fulfilment details for purchases from the OMG Computer online shop.')
 
 @section('content')
     @include('pages.partials.hero', [
@@ -44,6 +44,11 @@
                             <div class="mb-3">
                                 <h2 class="h4 fw-bold text-1000">{{ __('Collection') }}</h2>
                                 <p class="text-700 mb-0">{{ __('Collection is available only when agreed for the order. Please wait for confirmation that your order is ready before travelling and bring your order reference.') }}</p>
+                            </div>
+
+                            <div class="mb-3">
+                                <h2 class="h4 fw-bold text-1000">{{ __('Return shipping') }}</h2>
+                                <p class="text-700 mb-0">{{ __('For returns we have approved, contact us before sending anything back. We will provide the return instructions and confirm whether OneStop or another agreed method should be used, the destination, and who is responsible for any return-shipping charge. Do not send a return until these details are confirmed. For eligibility and refund decisions, see our ') }}<a href="{{ route('refund-policy') }}">{{ __('Refund Policy') }}</a>.</p>
                             </div>
 
                             <div class="mb-0">
