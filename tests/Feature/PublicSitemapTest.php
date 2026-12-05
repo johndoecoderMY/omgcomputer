@@ -138,10 +138,16 @@ class PublicSitemapTest extends TestCase
             ->assertOk()
             ->assertSee('<loc>'.url('/').'</loc>', false)
             ->assertSee('<loc>'.route('terms').'</loc>', false)
+            ->assertSee('<loc>'.route('website-previews.index').'</loc>', false)
             ->assertSee('<loc>'.route('website-previews.concepts.show', 'landing-page').'</loc>', false)
             ->assertDontSee('<loc>'.route('about').'</loc>', false)
             ->assertDontSee('<loc>'.route('repairs.track.form').'</loc>', false)
             ->assertDontSee('<loc>'.route('shop.public').'</loc>', false)
             ->assertDontSee('<loc>'.route('website-previews.concepts.show', 'dashboard').'</loc>', false);
+
+        $this->get(route('website-previews.index'))
+            ->assertOk()
+            ->assertSee('<meta name="robots" content="index,follow">', false)
+            ->assertSee('<link rel="canonical" href="'.route('website-previews.index').'">', false);
     }
 }

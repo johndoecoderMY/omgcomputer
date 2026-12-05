@@ -104,6 +104,7 @@ Route::get('/sitemap.xml', function () {
     $urls = collect([
         ['loc' => url('/')],
         ['loc' => route('terms')],
+        ['loc' => route('website-previews.index')],
     ]);
 
     $indexingEnabled = config('seo.indexing_enabled');
@@ -113,7 +114,6 @@ Route::get('/sitemap.xml', function () {
             ['loc' => route('bookings.create')],
             ['loc' => route('repairs.track.form')],
             ['loc' => route('shop.public')],
-            ['loc' => route('website-previews.index')],
             ['loc' => route('data-deletion.instructions')],
             ['loc' => route('privacy')],
             ['loc' => route('refund-policy')],

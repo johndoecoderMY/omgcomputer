@@ -71,7 +71,9 @@ class WebsitePreviewTest extends TestCase
             ->assertSee('Make one for me')
             ->assertSee('Ready for the next step?')
             ->assertSee('Need a hand?')
-            ->assertSee('Go home')
+            ->assertSee('Let’s create your website.')
+            ->assertSee('mailto:support@omgcomputer.my', false)
+            ->assertSee('https://wa.me/60104224350', false)
             ->assertSee('Message us on WhatsApp')
             ->assertSee('not completed client projects')
             ->assertSee('<meta name="description" content="Explore responsive website demos for cafes, shops, events, and more.', false)
@@ -89,6 +91,23 @@ class WebsitePreviewTest extends TestCase
             ->assertSee('收入概览')
             ->assertSee('渠道销售额')
             ->assertSee('最近 30 天');
+    }
+
+    public function test_website_preview_contact_section_does_not_offer_service_booking(): void
+    {
+        Storage::fake('public');
+        $this->seed(WebsitePreviewSeeder::class);
+        $content = $this->get(route('website-previews.index'))
+            ->assertOk()
+            ->getContent();
+
+        preg_match('/<section class="portfolio-contact\b.*?<\/section>/s', $content, $matches);
+
+        $this->assertNotEmpty($matches);
+        $this->assertStringNotContainsString(route('bookings.create'), $matches[0]);
+        $this->assertStringContainsString('mailto:support@omgcomputer.my', $matches[0]);
+        $this->assertStringContainsString('https://wa.me/60104224350', $matches[0]);
+        $this->assertStringNotContainsString('Book a service', $matches[0]);
     }
 
     public function test_each_seeded_concept_renders_a_bootstrap_page_with_three_images(): void

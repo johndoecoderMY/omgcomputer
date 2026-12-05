@@ -2,6 +2,7 @@
 
 @section('title', __('Website Demos & Previews'))
 @section('meta_description', __('Explore responsive website demos for cafes, shops, events, and more. Each preview is a sample website, not a completed client project.'))
+@section('meta_robots', 'index,follow')
 
 @section('content')
 @php
@@ -293,12 +294,8 @@
             <div class="row align-items-center g-4 g-lg-5">
                 <div class="col-lg-6">
                     <span class="contact-kicker fw-bold text-uppercase fs-10">{{ __('Ready for the next step?') }}</span>
-                    <h2 class="h2 fw-bold text-1000 mt-2 mb-3">{{ __('Let’s get your computer sorted.') }}</h2>
-                    <p class="contact-copy lead text-700 mb-4">{{ __('Tell us what is happening and what device needs attention. We’ll help you figure out the next step.') }}</p>
-                    <div class="d-flex flex-wrap gap-2">
-                        <a href="{{ route('bookings.create') }}" class="btn btn-primary rounded-pill px-4">Book a service</a>
-                        <a href="{{ url('/') }}" class="btn btn-primary rounded-pill px-4">{{ __('Go home') }}</a>
-                    </div>
+                    <h2 class="h2 fw-bold text-1000 mt-2 mb-3">{{ __('Let’s create your website.') }}</h2>
+                    <p class="contact-copy lead text-700 mb-4">{{ __('Tell us about your business and the website you have in mind. Email or message us on WhatsApp to discuss your project.') }}</p>
                 </div>
                 <div class="col-lg-6">
                     <div class="portfolio-contact-card card border-0 shadow-lg p-2">
