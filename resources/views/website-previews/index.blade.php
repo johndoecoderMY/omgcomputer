@@ -301,8 +301,8 @@
                     <div class="portfolio-contact-card card border-0 shadow-lg p-2">
                         <div class="card-body p-4 p-lg-5">
                             <span class="contact-icon bi bi-headset fs-2 mb-3" aria-hidden="true"></span>
-                            <h3 class="h3 fw-bold">{{ __('Need a hand?') }}</h3>
-                            <p class="mb-0">{{ __('Get in touch with OMG Computer to discuss a repair, ask about support, or find out what to do next.') }}</p>
+                            <h3 class="h3 fw-bold">{{ __('Discuss a website project') }}</h3>
+                            <p class="mb-0">{{ __('Tell us what your website needs to do, who it is for, and which features you have in mind. We can help you plan the next step.') }}</p>
                             <a class="btn btn-primary rounded-pill px-4 mt-3" href="mailto:{{ $portfolioContactEmail }}">
                                 <span class="bi bi-envelope me-2" aria-hidden="true"></span>{{ $portfolioContactEmail }}
                             </a>

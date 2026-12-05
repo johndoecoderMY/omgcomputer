@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     private const ORIGINAL_ADDRESS = "2237 Jalan Seksyen 2/7\nTaman Bandar Barat";
-    private const UPDATED_ADDRESS = "2237 Jalan Seksyen 2/7\nTaman Bandar Barat\nKampar, Perak";
+    private const UPDATED_ADDRESS = "2237 Jalan Seksyen 2/7\nTaman Bandar Barat\n31900 Kampar, Perak";
 
     public function up(): void
     {
