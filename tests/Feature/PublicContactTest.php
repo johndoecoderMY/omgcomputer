@@ -338,9 +338,10 @@ class PublicContactTest extends TestCase
     {
         $this->get(route('refund-policy'))
             ->assertOk()
-            ->assertSee('Computers and computer parts')
+            ->assertSee('Ready-built and custom-built computers')
+            ->assertSee('ready-built PCs, custom-built PCs assembled to an agreed specification')
             ->assertSee('custom-built or configured computers')
-            ->assertSee('a computer that will not power on or start')
+            ->assertSee('a PC that will not power on or start')
             ->assertSee('RAM or another component that fails testing')
             ->assertSee('valid reasons to ask us to assess')
             ->assertSee('Website and other project work')
@@ -349,7 +350,7 @@ class PublicContactTest extends TestCase
         $this->withSession(['public_locale' => 'ms'])
             ->get(route('refund-policy'))
             ->assertOk()
-            ->assertSee('Komputer dan komponen komputer')
+            ->assertSee('Komputer siap bina dan komputer binaan tersuai')
             ->assertSee('Laman web dan kerja projek lain')
             ->assertSee('RAM atau komponen lain yang gagal ujian')
             ->assertSee('berubah fikiran');
@@ -357,7 +358,7 @@ class PublicContactTest extends TestCase
         $this->withSession(['public_locale' => 'zh_CN'])
             ->get(route('refund-policy'))
             ->assertOk()
-            ->assertSee('电脑及电脑配件')
+            ->assertSee('整机电脑与定制组装电脑')
             ->assertSee('网站及其他项目工作')
             ->assertSee('内存或其他组件未通过测试')
             ->assertSee('改变主意');
