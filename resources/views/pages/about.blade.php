@@ -250,7 +250,7 @@
             </div>
         </section>
 
-        @if ($companyProfile->legal_name || $companyProfile->ssm_registration_number)
+        @if ($companyProfile->legal_name || $companyProfile->ssm_registration_number || filled($companyProfile->address))
             <section class="about-company-section py-5 py-lg-6 bg-body-tertiary">
                 <div class="container">
                     <div class="card border-0 shadow-sm">
@@ -267,6 +267,15 @@
                                                 <span class="fw-semibold">{{ __('SSM registration no.') }}:</span>
                                                 <span class="font-monospace">{{ $companyProfile->ssm_registration_number }}</span>
                                             </span>
+                                        </div>
+                                    @endif
+                                    @if (filled($companyProfile->address))
+                                        <div class="d-flex align-items-start gap-2 mt-3">
+                                            <span class="bi bi-geo-alt text-primary mt-1" aria-hidden="true"></span>
+                                            <div>
+                                                <div class="small text-700">{{ __('Business address') }}</div>
+                                                <address class="mb-0 fw-semibold" style="white-space: pre-line">{{ trim($companyProfile->address) }}</address>
+                                            </div>
                                         </div>
                                     @endif
                                 </div>

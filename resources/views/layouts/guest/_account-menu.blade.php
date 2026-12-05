@@ -3,14 +3,14 @@
         <div class="fw-bold text-body">{{ auth()->user()->name }}</div>
         <div class="small text-body-secondary text-break">{{ auth()->user()->email }}</div>
     </div>
+    <a class="dropdown-item" href="{{ route('dashboard') }}">
+        <span class="bi bi-grid me-2 text-body-secondary" aria-hidden="true"></span>Go to panel
+    </a>
     @include('notifications._navbar', [
         'notificationButtonId' => $notificationButtonId ?? 'navbarDropdownNotification',
         'notificationCountId' => $notificationCountId ?? 'unread-notifications-count',
     ])
     <div class="dropdown-divider"></div>
-    <a class="dropdown-item" href="{{ route('dashboard') }}">
-        <span class="bi bi-grid me-2 text-body-secondary" aria-hidden="true"></span>Go to panel
-    </a>
     @if (auth()->user()->hasRole('customer'))
         <a class="dropdown-item" href="{{ route('shop.tracking') }}">
             <span class="bi bi-geo-alt me-2 text-body-secondary" aria-hidden="true"></span>Track parcel

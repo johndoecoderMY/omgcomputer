@@ -334,6 +334,74 @@ class PublicContactTest extends TestCase
         }
     }
 
+    public function test_refund_policy_covers_projects_and_computer_orders_in_all_public_languages(): void
+    {
+        $this->get(route('refund-policy'))
+            ->assertOk()
+            ->assertSee('Computers and computer parts')
+            ->assertSee('custom-built or configured computers')
+            ->assertSee('Website and other project work')
+            ->assertSee('project-specific cancellation terms');
+
+        $this->withSession(['public_locale' => 'ms'])
+            ->get(route('refund-policy'))
+            ->assertOk()
+            ->assertSee('Komputer dan komponen komputer')
+            ->assertSee('Laman web dan kerja projek lain')
+            ->assertSee('berubah fikiran');
+
+        $this->withSession(['public_locale' => 'zh_CN'])
+            ->get(route('refund-policy'))
+            ->assertOk()
+            ->assertSee('电脑及电脑配件')
+            ->assertSee('网站及其他项目工作')
+            ->assertSee('改变主意');
+    }
+
+    public function test_privacy_and_shipping_policies_disclose_onestop_and_local_company_car_delivery(): void
+    {
+        $this->get(route('privacy'))
+            ->assertOk()
+            ->assertSee('we use OneStop')
+            ->assertSee('by company car')
+            ->assertSee('Effective date: December 5, 2026.');
+
+        $this->get(route('shipping-policy'))
+            ->assertOk()
+            ->assertSee('OneStop courier')
+            ->assertSee('within approximately 7 km')
+            ->assertSee('company car')
+            ->assertSee('Live courier updates are not shown on this website');
+
+        $this->get(route('refund-policy'))
+            ->assertOk()
+            ->assertSee('For an approved return that needs shipping, we use OneStop');
+
+        $this->withSession(['public_locale' => 'ms'])
+            ->get(route('shipping-policy'))
+            ->assertOk()
+            ->assertSee('kereta syarikat')
+            ->assertSee('kurier OneStop');
+
+        $this->withSession(['public_locale' => 'ms'])
+            ->get(route('privacy'))
+            ->assertOk()
+            ->assertSee('menggunakan OneStop')
+            ->assertSee('kereta syarikat');
+
+        $this->withSession(['public_locale' => 'zh_CN'])
+            ->get(route('shipping-policy'))
+            ->assertOk()
+            ->assertSee('公司车辆配送')
+            ->assertSee('OneStop 快递');
+
+        $this->withSession(['public_locale' => 'zh_CN'])
+            ->get(route('privacy'))
+            ->assertOk()
+            ->assertSee('我们使用 OneStop')
+            ->assertSee('公司车辆的本地配送');
+    }
+
     public function test_booking_and_repair_tracking_links_are_in_the_computer_support_section(): void
     {
         $content = $this->get('/')->assertOk()->getContent();

@@ -5,9 +5,10 @@ namespace Tests\Feature;
 use App\Models\BillingDocument;
 use App\Models\CompanyProfile;
 use App\Models\User;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Database\Seeders\CompanyProfileSeeder;
 use Database\Seeders\PlannerRoleSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
@@ -22,7 +23,7 @@ class CompanyProfileTest extends TestCase
             'id' => 'primary',
             'legal_name' => 'OMG Computer',
             'ssm_registration_number' => '202603286108',
-            'address' => "2237 Jalan Seksyen 2/7\nTaman Bandar Barat",
+            'address' => "2237 Jalan Seksyen 2/7\nTaman Bandar Barat\nKampar, Perak",
             'phone' => '0104224350',
             'email' => 'support@omgcomputer.my',
             'website_url' => 'https://omgcomputer.my',
@@ -104,7 +105,7 @@ class CompanyProfileTest extends TestCase
         $this->assertSame('1234567890', $profile->bank_account_number);
         $this->assertNotSame(
             '1234567890',
-            \Illuminate\Support\Facades\DB::table('company_profiles')->where('id', 'primary')->value('bank_account_number'),
+            DB::table('company_profiles')->where('id', 'primary')->value('bank_account_number'),
         );
     }
 
@@ -209,6 +210,22 @@ class CompanyProfileTest extends TestCase
         ])->assertSee('202601001234')
             ->assertSee('PRIVATE-TIN-123')
             ->assertSee('PRIVATE-SST-123');
+    }
+
+    public function test_project_pdf_footer_shows_the_configured_business_address_and_page_numbers(): void
+    {
+        $profile = CompanyProfile::query()->create([
+            'id' => 'primary',
+            'address' => "2237 Jalan Seksyen 2/7\nTaman Bandar Barat\nKampar, Perak",
+        ]);
+
+        $footer = view('projects._pdf-footer', ['companyProfile' => $profile])->render();
+
+        $this->assertStringContainsString('Business address:', $footer);
+        $this->assertStringContainsString('2237 Jalan Seksyen 2/7', $footer);
+        $this->assertStringContainsString('Taman Bandar Barat', $footer);
+        $this->assertStringContainsString('Kampar, Perak', $footer);
+        $this->assertStringContainsString('Page {PAGENO} of {nb}', $footer);
     }
 
     private function adminUser(): User

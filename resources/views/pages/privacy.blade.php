@@ -33,6 +33,7 @@
                             <div class="mb-3">
                                 <h2 class="h4 fw-bold text-1000">{{ __('Sharing information') }}</h2>
                                 <p class="text-700 mb-0">{{ __('Online shop checkout is handled through CHiP. We receive transaction and payment-status information needed to manage an order; payment processing is also subject to the provider’s terms and privacy practices. We may share relevant information with hosting, email, payment, courier, or other service providers only as needed to operate the website or fulfil a request. Social platforms you choose to connect with are governed by their own privacy policies.') }}</p>
+                                <p class="text-700 mb-0 mt-2">{{ __('To fulfil courier deliveries and approved return shipments, we use OneStop and share only the delivery details needed to arrange them. For local deliveries by company car, our staff use your delivery details to complete delivery. OneStop handles information it receives under its own privacy practices.') }}</p>
                             </div>
                             <div class="mb-3">
                                 <h2 class="h4 fw-bold text-1000">{{ __('Devices and customer data') }}</h2>
@@ -52,7 +53,7 @@
                             </div>
                             <div class="mb-0">
                                 <h2 class="h4 fw-bold text-1000">{{ __('Contact and updates') }}</h2>
-                                <p class="text-700 mb-0">{{ __('For a privacy question or request, contact us through the ') }}<a href="{{ url('/') }}#contact">{{ __('website contact section') }}</a>{{ __('. Effective date: November 30, 2026. We may update this policy when our services or practices change; the current effective date and version will be posted here.') }}</p>
+                                <p class="text-700 mb-0">{{ __('For a privacy question or request, contact us through the ') }}<a href="{{ url('/') }}#contact">{{ __('website contact section') }}</a>{{ __('. Effective date: December 5, 2026. We may update this policy when our services or practices change; the current effective date and version will be posted here.') }}</p>
                             </div>
                         </div>
                     </div>

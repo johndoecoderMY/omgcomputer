@@ -862,6 +862,8 @@ class BillingController extends Controller
             'payments' => fn ($query) => $query->latest('paid_at'),
             'project.customers',
             'project.customerAccount',
+            'project.modules.features',
+            'project.requirements',
             'project.repairTickets.booking',
             'project.billingDocuments',
             'repairTicket.customer',
@@ -1592,6 +1594,9 @@ class BillingController extends Controller
     private function renderPdf(BillingDocument $document, ?string $locale = null): string
     {
         $locale = $locale && isset(CustomerMessageTemplate::LANGUAGES[$locale]) ? $locale : 'en';
+        if ($document->type === 'quotation' && $document->project_id) {
+            $document->loadMissing('project.modules.features', 'project.requirements');
+        }
         $tempDirectory = storage_path('app/mpdf-tmp');
         File::ensureDirectoryExists($tempDirectory);
         $logoPath = public_path('assets/img/omg/logoex2.png');

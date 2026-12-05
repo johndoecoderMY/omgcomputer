@@ -27,8 +27,15 @@
                             </div>
 
                             <div class="mb-3">
-                                <h2 class="h4 fw-bold text-1000">{{ __('Products and parts') }}</h2>
+                                <h2 class="h4 fw-bold text-1000">{{ __('Computers and computer parts') }}</h2>
                                 <p class="text-700 mb-0">{{ __('If an item is damaged, faulty, incorrect, or not as described, contact us promptly with your order number and supporting details. We will review the issue and explain the available next steps, taking into account the item, its stated warranty, and applicable law. Do not send an item back until return instructions are provided.') }}</p>
+                                <p class="text-700 mb-0 mt-2">{{ __('Requests based on a change of mind or parts compatibility are not automatically treated as product faults. Contact us before returning an item; available options depend on the order, any terms confirmed at purchase, and applicable law. For custom-built or configured computers and specially ordered parts, ask us to confirm any order-specific cancellation or return terms before you place the order.') }}</p>
+                                <p class="text-700 mb-0 mt-2">{{ __('For an approved return that needs shipping, we use OneStop; contact us first for return instructions and confirmation of how the shipment and any costs will be arranged.') }}</p>
+                            </div>
+
+                            <div class="mb-3">
+                                <h2 class="h4 fw-bold text-1000">{{ __('Website and other project work') }}</h2>
+                                <p class="text-700 mb-0">{{ __('Before approving a project quotation, confirm that it records the agreed scope, milestones, payment schedule, and any project-specific cancellation terms. If you want to cancel, or believe a deliverable does not match the written scope, contact us with your quotation or contract reference. We will review work completed or accepted and costs committed specifically for the project against the accepted agreement and applicable law, then explain any proposed deduction or refund before processing it where practicable.') }}</p>
                             </div>
 
                             <div class="mb-3">
@@ -52,7 +59,7 @@
                             </div>
                             <div class="mb-0">
                                 <h2 class="h4 fw-bold text-1000">{{ __('Policy date') }}</h2>
-                                <p class="text-700 mb-0">{{ __('Effective November 30, 2026.') }}</p>
+                                <p class="text-700 mb-0">{{ __('Effective December 5, 2026.') }}</p>
                             </div>
                         </div>
                     </div>

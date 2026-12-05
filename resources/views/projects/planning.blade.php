@@ -9,14 +9,9 @@
         :breadcrumbs="[['label' => $project->name, 'url' => route('projects.show', $project)], ['label' => 'Plan & build']]"
         :back-url="route('projects.show', $project)" back-label="Project overview">
         <x-slot:actions>
-            <form method="POST" action="{{ route('projects.export', $project) }}" target="_blank">
-                @csrf
-                <input type="hidden" name="sections[]" value="planning">
-                <input type="hidden" name="flowchart_mode" value="all">
-                <button class="btn btn-outline-primary" type="submit">
-                    <i class="bi bi-filetype-pdf me-2" aria-hidden="true"></i>Export planning PDF
-                </button>
-            </form>
+            <button class="btn btn-outline-primary" type="button" data-bs-toggle="modal" data-bs-target="#project-export-modal">
+                <i class="bi bi-filetype-pdf me-2" aria-hidden="true"></i>Export PDF
+            </button>
         </x-slot:actions>
     </x-page-header>
 
@@ -44,19 +39,18 @@
             ['Milestones', $milestones->count(), 'bi-signpost-split', '#planning-roadmap-heading', 'text-body', null],
             ['Health', $projectHealth, 'bi-heart-pulse', '#planning-quality-heading', $projectHealth === 'At risk' ? 'text-danger' : 'text-success', null],
         ] as [$label, $value, $icon, $target, $color, $detail])
-            <div class="col-6 col-lg">
+            <div class="col-6 col-xl-3">
                 <a class="card h-100 text-decoration-none text-reset" href="{{ $target }}" data-project-overview-stat>
-                    <div class="card-body d-flex align-items-start gap-3">
-                        <span class="d-inline-flex align-items-center justify-content-center rounded-circle bg-primary-subtle text-primary p-2" aria-hidden="true">
-                            <i class="bi {{ $icon }}"></i>
-                        </span>
-                        <div class="min-w-0">
-                            <div class="small text-body-secondary text-uppercase fw-semibold">{{ $label }}</div>
-                            <div class="fw-semibold {{ $color }}">{{ $value }}</div>
-                            @if ($detail)
-                                <div class="small text-body-secondary">{{ $detail }}</div>
-                            @endif
-                        </div>
+                    <div class="card-header pb-0">
+                        <h4 class="mb-0 mt-2 d-flex align-items-center text-primary">
+                            <i class="bi {{ $icon }} me-2" aria-hidden="true"></i>{{ $label }}
+                        </h4>
+                    </div>
+                    <div class="card-body d-flex flex-column justify-content-end">
+                        <p class="font-sans-serif lh-1 mb-1 fs-5 {{ $color }}">{{ $value }}</p>
+                        @if ($detail)
+                            <span class="small text-body-secondary">{{ $detail }}</span>
+                        @endif
                     </div>
                 </a>
             </div>
@@ -1022,4 +1016,7 @@
         });
     })();
 </script>
+    @include('projects._export-modal', [
+        'defaultExportSections' => ['proposal', 'planning', 'handover', 'contracts'],
+    ])
 @endsection

@@ -47,6 +47,10 @@ class ProfileTest extends TestCase
             ->assertSee('action="'.route('logout').'"', false)
             ->assertDontSee('navbar-vertical.html#!')
             ->assertDontSee('../pages/user/settings.html');
+
+        $this->get('/')
+            ->assertOk()
+            ->assertSeeInOrder(['Go to panel', 'Notifications', 'Email inbox']);
     }
 
     public function test_staff_notification_preferences_default_on_and_can_be_changed(): void

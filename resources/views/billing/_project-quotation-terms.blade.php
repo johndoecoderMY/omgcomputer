@@ -1,11 +1,18 @@
 @php
     $projectScopeHtml = app(\App\Support\RepairTicketIssueSanitizer::class)
         ->sanitize((string) $document->project_scope);
+    $proposalProject = $document->project;
 @endphp
 <section class="project-quotation-terms">
     <h2 class="h5">{{ __('billing.project_terms.title') }}</h2>
     <h3 class="h6">{{ __('billing.project_terms.proposal') }}</h3>
     <p class="text-pre-line">{{ $document->project_proposal ?: __('billing.project_terms.proposal_default') }}</p>
+    @if ($proposalProject)
+        @include('projects._website-concept-preview', [
+            'project' => $proposalProject,
+            'proposalText' => $document->project_proposal,
+        ])
+    @endif
     <dl class="mb-2">
         <dt>{{ __('billing.project_terms.included_scope') }}</dt>
         <dd>

@@ -4,30 +4,103 @@
     <meta charset="utf-8">
     <title>{{ $project->name }} - Project Details</title>
     <style>
-        body { font-family: sans-serif; font-size: 10pt; color: #222; }
-        h1 { font-size: 20pt; margin-bottom: 4pt; }
-        h2 { font-size: 14pt; margin: 20pt 0 8pt; border-bottom: 1px solid #888; padding-bottom: 4pt; }
-        h3 { font-size: 11pt; margin-bottom: 4pt; }
+        body { font-family: sans-serif; font-size: 10pt; line-height: 1.45; color: #263746; }
+        h1 { font-size: 20pt; margin-bottom: 4pt; color: #173b57; }
+        h2 { font-size: 14pt; margin: 20pt 0 8pt; border-bottom: 1px solid #aebdca; padding-bottom: 4pt; color: #173b57; }
+        h3 { font-size: 11pt; margin-bottom: 4pt; color: #264f6d; }
         p { margin: 4pt 0; }
         table { width: 100%; border-collapse: collapse; margin: 6pt 0 12pt; }
-        th, td { border: 1px solid #bbb; text-align: left; padding: 5pt; vertical-align: top; }
-        th { background: #f0f0f0; }
-        .muted { color: #666; }
+        th, td { border: 1px solid #cbd5df; text-align: left; padding: 5pt; vertical-align: top; }
+        th { background: #edf3f7; color: #173b57; }
+        .muted { color: #657789; }
+        .report-cover { height: 215mm; padding: 15mm; border-top: 8pt solid #f34303; }
+        .cover-kicker { margin-top: 28mm; color: #f34303; font-size: 10pt; font-weight: bold; letter-spacing: 2pt; text-transform: uppercase; }
+        .cover-title { margin: 12pt 0; color: #173b57; font-size: 30pt; line-height: 1.15; }
+        .cover-project { margin: 18pt 0 6pt; color: #264f6d; font-size: 18pt; }
+        .cover-description { max-width: 145mm; color: #657789; font-size: 12pt; }
+        .cover-meta { margin-top: 35mm; padding-top: 10pt; border-top: 1px solid #cbd5df; color: #526579; font-size: 9pt; }
+        .section-cover { height: 190mm; padding: 45mm 16mm 15mm; page-break-inside: avoid; }
+        .section-kicker { color: #f34303; font-size: 10pt; font-weight: bold; letter-spacing: 2pt; }
+        .section-cover h1 { margin: 12pt 0; font-size: 30pt; }
+        .section-cover > p:not(.section-kicker):not(.section-project) { color: #657789; font-size: 12pt; }
+        .section-cover-rule { width: 48mm; margin: 20pt 0; border-top: 3pt solid #f34303; }
+        .section-project { color: #526579; font-size: 10pt; }
+        .figure-caption { margin: 5pt 0 12pt; color: #526579; font-size: 8.5pt; text-align: center; }
         .project-gantt-chart { display: inline; }
         .flow-chart-diagram { display: inline; margin-top: 8pt; }
     </style>
 </head>
 <body>
-    <h1>{{ $project->name }}</h1>
-    <p class="muted">Project details · Generated {{ now()->format('F j, Y') }}</p>
+    @php
+        $sectionTitles = [
+            'overview' => ['Project overview', 'Project purpose, status, and key context.'],
+            'proposal' => ['Project proposal', 'Objectives, recommended solution, scope, and visual concepts.'],
+            'planning' => ['Planning and requirements', 'Project brief, requirements, delivery modules, milestones, and quality checks.'],
+            'handover' => ['Client handover', 'Delivery readiness, handover materials, and client sign-off.'],
+            'contracts' => ['Contracts and approvals', 'Agreement records, approval status, and supporting files.'],
+            'links' => ['Project links', 'Reference destinations associated with the work.'],
+            'photos' => ['Project photos and references', 'Supporting visual evidence and project references.'],
+            'requirements' => ['Requirements register', 'Recorded project requirements and delivery notes.'],
+            'customers' => ['Project stakeholders', 'Customer and account records linked to the project.'],
+            'technology_stack' => ['Technology stack', 'Tools, platforms, and versions planned for delivery.'],
+            'estimates' => ['Project estimates', 'Recorded software, hardware, and other cost estimates.'],
+            'schedule' => ['Project schedule', 'Scheduled project events and review points.'],
+            'gantt' => ['Project roadmap', 'Task timing and planned delivery sequence.'],
+            'flowcharts' => ['Flow charts and SOPs', 'Process diagrams and standard operating procedures.'],
+        ];
+        $sectionSequence = collect(array_keys($sectionTitles))
+            ->filter(fn (string $section): bool => in_array($section, $sections, true))
+            ->values();
+        $sectionNumbers = $sectionSequence->mapWithKeys(fn (string $section, int $index): array => [$section => $index + 1]);
+        $reportTitle = $reportTitle ?? (
+            in_array('planning', $sections, true)
+            && (in_array('handover', $sections, true) || in_array('contracts', $sections, true))
+                ? 'Project Planning & Delivery Report'
+                : 'Project Report'
+        );
+    @endphp
+
+    <div class="report-cover">
+        <p class="cover-kicker">Project report</p>
+        <h1 class="cover-title">{{ $reportTitle }}</h1>
+        <p class="cover-project">{{ $project->name }}</p>
+        <p class="cover-description">{{ $project->description ?: 'Planning, delivery, and project reference document.' }}</p>
+        <div class="cover-meta">
+            <p><strong>Project status:</strong> {{ $project->planning_status_label }}</p>
+            <p><strong>Prepared:</strong> {{ now()->format('F j, Y') }}</p>
+            <p><strong>Reporting period:</strong> {{ $project->start_date?->format('M j, Y') ?? 'Not set' }} – {{ $project->target_end_date?->format('M j, Y') ?? 'Not set' }}</p>
+            <p class="muted">Prepared for project planning, review, and delivery coordination.</p>
+        </div>
+    </div>
 
     @if (in_array('overview', $sections, true))
+        @include('projects._pdf-section-cover', ['sectionNumber' => $sectionNumbers['overview'], 'title' => $sectionTitles['overview'][0], 'subtitle' => $sectionTitles['overview'][1]])
         <h2>Project overview</h2>
         <p>{{ $project->description ?: 'No project description provided.' }}</p>
         <p><strong>Created:</strong> {{ $project->created_at?->format('F j, Y') ?? '—' }}</p>
     @endif
 
+    @if (in_array('proposal', $sections, true))
+        @include('projects._pdf-section-cover', ['sectionNumber' => $sectionNumbers['proposal'], 'title' => $sectionTitles['proposal'][0], 'subtitle' => $sectionTitles['proposal'][1]])
+        <h2>Project proposal</h2>
+        @foreach ([
+            'Business background' => $project->business_background,
+            'Objectives' => $project->objectives,
+            'Proposed solution' => $project->proposed_solution,
+            'Included scope' => $project->scope_in,
+            'Excluded scope' => $project->scope_out,
+        ] as $label => $content)
+            @if ($content)<p><strong>{{ $label }}:</strong><br>{{ $content }}</p>@endif
+        @endforeach
+        @include('projects._website-concept-preview', [
+            'project' => $project,
+            'proposalText' => $project->proposed_solution,
+            'chapterNumber' => $sectionNumbers['proposal'],
+        ])
+    @endif
+
     @if (in_array('planning', $sections, true))
+        @include('projects._pdf-section-cover', ['sectionNumber' => $sectionNumbers['planning'], 'title' => $sectionTitles['planning'][0], 'subtitle' => $sectionTitles['planning'][1]])
         <h2>Project planning brief</h2>
         <p><strong>Status:</strong> {{ $project->planning_status_label }}</p>
         <p><strong>Target:</strong> {{ $project->start_date?->format('M j, Y') ?? 'Not set' }} – {{ $project->target_end_date?->format('M j, Y') ?? 'Not set' }}</p>
@@ -119,7 +192,115 @@
         @endif
     @endif
 
+    @if (in_array('handover', $sections, true))
+        @include('projects._pdf-section-cover', ['sectionNumber' => $sectionNumbers['handover'], 'title' => $sectionTitles['handover'][0], 'subtitle' => $sectionTitles['handover'][1]])
+        <h2>Client handover</h2>
+        <p class="muted">Handover source files are embedded as attachments in this PDF. Staff-only documents remain marked as such; review visibility before sharing this export.</p>
+        @php
+            $handoverChecklists = $project->checklists->filter(
+                fn ($checklist) => strcasecmp(trim($checklist->title), 'Client handover') === 0,
+            );
+            $handoverApproval = $project->approvals
+                ->where('type', 'deliverable')
+                ->where('title', 'Client handover acceptance')
+                ->sortByDesc('id')
+                ->first();
+        @endphp
+        @forelse ($handoverChecklists as $checklist)
+            <h3>{{ $checklist->title }}</h3>
+            <table>
+                <thead><tr><th>Checklist item</th><th>Required</th><th>Status</th><th>Completed</th></tr></thead>
+                <tbody>
+                    @foreach ($checklist->items as $item)
+                        <tr>
+                            <td>{{ $item->title }}</td>
+                            <td>{{ $item->is_required ? 'Yes' : 'No' }}</td>
+                            <td>{{ $item->is_completed ? 'Complete' : 'Incomplete' }}</td>
+                            <td>{{ $item->completed_at?->format('M j, Y g:i A') ?? '—' }}</td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        @empty
+            <p class="muted">No client handover checklist has been started.</p>
+        @endforelse
+        @if ($handoverDocuments->isNotEmpty())
+            <h3>Handover documents</h3>
+            <table>
+                <thead><tr><th>Document</th><th>File attachment</th><th>Visibility</th><th>Expires</th></tr></thead>
+                <tbody>
+                    @foreach ($handoverDocuments as $document)
+                        <tr>
+                            <td>{{ $document->title }}</td>
+                            <td>{{ $document->original_name }}</td>
+                            <td>{{ $document->visible_to_customer ? 'Shared with client' : 'Staff only' }}</td>
+                            <td>{{ $document->expires_at?->format('M j, Y') ?? '—' }}</td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        @endif
+        <h3>Client sign-off</h3>
+        @if ($handoverApproval)
+            <p><strong>Status:</strong> {{ ucfirst(str_replace('_', ' ', $handoverApproval->status)) }}</p>
+            @if ($handoverApproval->status === 'approved')
+                <p><strong>Signed by:</strong> {{ $handoverApproval->signer_name ?: $handoverApproval->respondedBy?->name ?: 'Client' }}</p>
+                <p><strong>Recorded:</strong> {{ $handoverApproval->responded_at?->format('F j, Y g:i A') ?? '—' }}</p>
+            @endif
+            @if ($handoverApproval->customer_response)
+                <p><strong>Client response:</strong><br>{{ $handoverApproval->customer_response }}</p>
+            @endif
+        @else
+            <p class="muted">Client sign-off has not been requested.</p>
+        @endif
+    @endif
+
+    @if (in_array('contracts', $sections, true))
+        @include('projects._pdf-section-cover', ['sectionNumber' => $sectionNumbers['contracts'], 'title' => $sectionTitles['contracts'][0], 'subtitle' => $sectionTitles['contracts'][1]])
+        <h2>Contracts and approvals</h2>
+        <p class="muted">Contract source files are embedded as attachments in this PDF. Staff-only documents remain marked as such; review visibility before sharing this export.</p>
+        @if ($contractDocuments->isEmpty())
+            <p class="muted">No contract documents have been uploaded for this project.</p>
+        @else
+            <table>
+                <thead><tr><th>Contract</th><th>File attachment</th><th>Visibility</th><th>Approval</th></tr></thead>
+                <tbody>
+                    @foreach ($contractDocuments as $document)
+                        @php
+                            $contractApproval = $project->approvals
+                                ->where('type', 'deliverable')
+                                ->where('title', 'Contract approval: '.$document->title)
+                                ->sortByDesc('id')
+                                ->first();
+                        @endphp
+                        <tr>
+                            <td>
+                                <strong>{{ $document->title }}</strong>
+                                @if ($document->document_date)<br>Document date: {{ $document->document_date->format('M j, Y') }}@endif
+                                @if ($document->expires_at)<br>Expires: {{ $document->expires_at->format('M j, Y') }}@endif
+                            </td>
+                            <td>{{ $document->original_name }}</td>
+                            <td>{{ $document->visible_to_customer ? 'Shared with client' : 'Staff only' }}</td>
+                            <td>
+                                @if ($contractApproval)
+                                    {{ ucfirst(str_replace('_', ' ', $contractApproval->status)) }}
+                                    @if ($contractApproval->status === 'approved')
+                                        <br>Signed by {{ $contractApproval->signer_name ?: $contractApproval->respondedBy?->name ?: 'Client' }}
+                                        @if ($contractApproval->responded_at)<br>{{ $contractApproval->responded_at->format('M j, Y g:i A') }}@endif
+                                    @endif
+                                @else
+                                    No approval requested
+                                @endif
+                            </td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        @endif
+    @endif
+
     @if (in_array('links', $sections, true))
+        @include('projects._pdf-section-cover', ['sectionNumber' => $sectionNumbers['links'], 'title' => $sectionTitles['links'][0], 'subtitle' => $sectionTitles['links'][1]])
         <h2>Project links</h2>
         @if ($project->links->isEmpty())
             <p class="muted">No project links have been added.</p>
@@ -142,11 +323,12 @@
     @endif
 
     @if (in_array('photos', $sections, true))
+        @include('projects._pdf-section-cover', ['sectionNumber' => $sectionNumbers['photos'], 'title' => $sectionTitles['photos'][0], 'subtitle' => $sectionTitles['photos'][1]])
         <h2>Project photos and references</h2>
         @forelse ($projectPhotos as $photo)
             <div style="page-break-inside: avoid; margin: 12pt 0;">
                 <img src="{{ $photo['src'] }}" alt="{{ $photo['caption'] }}" style="max-width: 100%; max-height: 220mm;">
-                <p class="muted">{{ $photo['caption'] }}</p>
+                <p class="figure-caption">Figure {{ $sectionNumbers['photos'] }}.{{ $loop->iteration }} — {{ $photo['caption'] }}</p>
             </div>
         @empty
             <p class="muted">No project photos have been uploaded.</p>
@@ -154,6 +336,7 @@
     @endif
 
     @if (in_array('requirements', $sections, true))
+        @include('projects._pdf-section-cover', ['sectionNumber' => $sectionNumbers['requirements'], 'title' => $sectionTitles['requirements'][0], 'subtitle' => $sectionTitles['requirements'][1]])
         <h2>Project requirements</h2>
         @if ($project->requirements_notes)
             <p style="white-space: pre-wrap">{{ $project->requirements_notes }}</p>
@@ -166,6 +349,7 @@
     @endif
 
     @if (in_array('customers', $sections, true))
+        @include('projects._pdf-section-cover', ['sectionNumber' => $sectionNumbers['customers'], 'title' => $sectionTitles['customers'][0], 'subtitle' => $sectionTitles['customers'][1]])
         <h2>Customers</h2>
         @php
             $linkedCustomers = $project->customers->unique(
@@ -192,6 +376,7 @@
     @endif
 
     @if (in_array('technology_stack', $sections, true))
+        @include('projects._pdf-section-cover', ['sectionNumber' => $sectionNumbers['technology_stack'], 'title' => $sectionTitles['technology_stack'][0], 'subtitle' => $sectionTitles['technology_stack'][1]])
         <h2>Project technology stack</h2>
         @if ($project->technologyStack->isEmpty())
             <p class="muted">No technologies have been recorded for this project.</p>
@@ -211,6 +396,7 @@
     @endif
 
     @if (in_array('estimates', $sections, true))
+        @include('projects._pdf-section-cover', ['sectionNumber' => $sectionNumbers['estimates'], 'title' => $sectionTitles['estimates'][0], 'subtitle' => $sectionTitles['estimates'][1]])
         <h2>Project estimates</h2>
         @if ($project->estimateItems->isEmpty())
             <p class="muted">No estimate items have been recorded.</p>
@@ -235,6 +421,7 @@
     @endif
 
     @if (in_array('schedule', $sections, true))
+        @include('projects._pdf-section-cover', ['sectionNumber' => $sectionNumbers['schedule'], 'title' => $sectionTitles['schedule'][0], 'subtitle' => $sectionTitles['schedule'][1]])
         <h2>Project schedule</h2>
         @if ($project->events->isEmpty())
             <p class="muted">No scheduled events have been recorded.</p>
@@ -261,19 +448,9 @@
 
     @if (in_array('gantt', $sections, true))
         @php
-            $hasEarlierGanttSections = collect([
-                'overview',
-                'planning',
-                'requirements',
-                'customers',
-                'technology_stack',
-                'estimates',
-                'schedule',
-            ])->contains(fn (string $section): bool => in_array($section, $sections, true));
+            $chapterNumber = $sectionNumbers['gantt'];
         @endphp
-        @if ($hasEarlierGanttSections)
-            <pagebreak />
-        @endif
+        @include('projects._pdf-section-cover', ['sectionNumber' => $chapterNumber, 'title' => $sectionTitles['gantt'][0], 'subtitle' => $sectionTitles['gantt'][1]])
         <div class="gantt-section">
         <h2>Project roadmap</h2>
         @php
@@ -366,6 +543,7 @@
                 </svg>
                     </td></tr>
                 </table>
+                <p class="figure-caption">Figure {{ $chapterNumber }}.{{ $loop->iteration }} — Project task schedule, chart {{ $loop->iteration }} of {{ $ganttTaskPages->count() }}.</p>
                 </div>
             @endforeach
             @php
@@ -379,22 +557,12 @@
 
     @if (in_array('flowcharts', $sections, true))
         @php
-            $hasEarlierSections = collect([
-                'overview',
-                'planning',
-                'requirements',
-                'customers',
-                'technology_stack',
-                'estimates',
-                'schedule',
-                'gantt',
-            ])->contains(fn (string $section): bool => in_array($section, $sections, true));
+            $chapterNumber = $sectionNumbers['flowcharts'];
         @endphp
-        @if ($flowCharts->isEmpty())
-            <h2>Flow charts and SOPs</h2>
-        @endif
+        @include('projects._pdf-section-cover', ['sectionNumber' => $chapterNumber, 'title' => $sectionTitles['flowcharts'][0], 'subtitle' => $sectionTitles['flowcharts'][1]])
+        <h2>Flow charts and SOPs</h2>
         @forelse ($flowCharts as $flowChart)
-            @if (! $loop->first || $hasEarlierSections)
+            @if (! $loop->first)
                 <pagebreak />
             @endif
             @php
@@ -423,6 +591,7 @@
                                 alt="Flow chart: {{ $flowChart->title }}"
                                 style="width: {{ $imagePage['width'] }}mm; height: {{ $imagePage['height'] }}mm;">
                         </div>
+                        <p class="figure-caption">Figure {{ $chapterNumber }}.{{ $loop->parent->iteration }} — {{ $flowChart->title }}{{ $loop->first ? '' : ', continued' }}.</p>
                     </div>
                 @endforeach
             @endif

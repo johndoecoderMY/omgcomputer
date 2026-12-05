@@ -11,6 +11,7 @@ use App\Support\FlowChartPngRenderer;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
@@ -69,6 +70,7 @@ class ProjectDetailsExportTest extends TestCase
             'name' => 'Cafe POS planning export',
             'planning_status' => 'planning',
             'business_background' => 'Orders and daily reconciliation need one workflow.',
+            'proposed_solution' => 'A mobile-friendly ordering site for cafe customers.',
         ]);
         $requirement = $project->requirements()->create([
             'code' => 'FR-01',
@@ -103,8 +105,13 @@ class ProjectDetailsExportTest extends TestCase
 
         $this->get(route('projects.planning', $project))
             ->assertOk()
-            ->assertSee('Export planning PDF')
+            ->assertSee('Export PDF')
+            ->assertSee('data-bs-target="#project-export-modal"', false)
+            ->assertSee('id="project-export-modal"', false)
+            ->assertSee('name="sections[]" value="proposal"', false)
             ->assertSee('name="sections[]" value="planning"', false)
+            ->assertSee('name="sections[]" value="handover"', false)
+            ->assertSee('name="sections[]" value="contracts"', false)
             ->assertSee('name="flowchart_mode" value="all"', false);
 
         $response = $this->post(route('projects.export', $project), [
@@ -128,6 +135,8 @@ class ProjectDetailsExportTest extends TestCase
             'projectPhotos' => collect(),
         ])->render();
         foreach ([
+            'Project Report',
+            'CHAPTER 01',
             'Project planning brief',
             'Orders and daily reconciliation need one workflow.',
             'FR-01',
@@ -138,6 +147,145 @@ class ProjectDetailsExportTest extends TestCase
             $this->assertStringContainsString($content, $pdfHtml);
         }
         $this->assertStringNotContainsString('Project links', $pdfHtml);
+
+        $proposalResponse = $this->post(route('projects.export', $project), [
+            'sections' => ['proposal'],
+            'flowchart_mode' => 'all',
+        ]);
+        $proposalResponse->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        $this->assertStringStartsWith('%PDF-', $proposalResponse->getContent());
+        $deliveryResponse = $this->post(route('projects.export', $project), [
+            'sections' => ['planning', 'handover', 'contracts'],
+            'flowchart_mode' => 'all',
+        ]);
+        $deliveryResponse->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        $this->assertStringStartsWith('%PDF-', $deliveryResponse->getContent());
+        preg_match_all('/\/Type\s*\/Page\b/', $deliveryResponse->getContent(), $deliveryPages);
+        $this->assertGreaterThanOrEqual(7, count($deliveryPages[0]), 'The combined report should include a cover, three chapter covers, and chapter content.');
+
+        $proposalHtml = view('projects.pdf', [
+            'project' => $project,
+            'sections' => ['proposal'],
+            'flowCharts' => collect(),
+            'flowChartImages' => collect(),
+            'projectPhotos' => collect(),
+            'handoverDocuments' => collect(),
+            'contractDocuments' => collect(),
+            'chapterNumber' => 1,
+        ])->render();
+        $this->assertStringContainsString('Project proposal', $proposalHtml);
+        $this->assertStringContainsString('Website concept preview', $proposalHtml);
+        $this->assertStringContainsString('Figure 1.1 — Proposed website structure and primary navigation.', $proposalHtml);
+        $this->assertStringContainsString('Figure 1.2 — Ordering screen concept.', $proposalHtml);
+        $this->assertStringContainsString('A mobile-friendly ordering site for cafe customers.', $proposalHtml);
+        $this->assertStringContainsString('Order entry', $proposalHtml);
+    }
+
+    public function test_project_export_includes_handover_and_contract_records_and_embeds_the_source_files(): void
+    {
+        Role::findOrCreate('admin', 'web');
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+        $this->actingAs($admin);
+
+        $project = Project::query()->create([
+            'name' => 'Website delivery export',
+            'planning_status' => 'client_review',
+        ]);
+        Storage::disk('local')->put('project-documents/website-handover-guide.pdf', '%PDF-1.4 handover file');
+        Storage::disk('local')->put('project-documents/website-contract.pdf', '%PDF-1.4 contract file');
+
+        $checklist = $project->checklists()->create(['title' => 'Client handover']);
+        $checklist->items()->create([
+            'title' => 'Production testing complete',
+            'is_required' => true,
+            'is_completed' => true,
+            'completed_by' => $admin->id,
+            'completed_at' => now(),
+        ]);
+        $project->approvals()->create([
+            'created_by_user_id' => $admin->id,
+            'responded_by_user_id' => $admin->id,
+            'type' => 'deliverable',
+            'title' => 'Client handover acceptance',
+            'status' => 'approved',
+            'requires_signature' => true,
+            'signer_name' => 'Alex Client',
+            'responded_at' => now(),
+        ]);
+        $handoverDocument = $project->projectDocuments()->create([
+            'uploaded_by' => $admin->id,
+            'title' => 'Handover guide',
+            'category' => 'handover',
+            'path' => 'project-documents/website-handover-guide.pdf',
+            'original_name' => 'website-handover-guide.pdf',
+            'mime_type' => 'application/pdf',
+            'size' => 22,
+            'visible_to_customer' => true,
+        ]);
+        $contractDocument = $project->projectDocuments()->create([
+            'uploaded_by' => $admin->id,
+            'title' => 'Website services contract',
+            'category' => 'contract',
+            'path' => 'project-documents/website-contract.pdf',
+            'original_name' => 'website-contract.pdf',
+            'mime_type' => 'application/pdf',
+            'size' => 22,
+            'visible_to_customer' => false,
+        ]);
+        $project->approvals()->create([
+            'created_by_user_id' => $admin->id,
+            'type' => 'deliverable',
+            'title' => 'Contract approval: Website services contract',
+            'status' => 'pending',
+            'requires_signature' => true,
+        ]);
+
+        $this->get(route('projects.show', $project))
+            ->assertOk()
+            ->assertSee('Client handover checklist and sign-off')
+            ->assertSee('Contract records, approvals and attached source files')
+            ->assertSee('id="project-export-modal"', false)
+            ->assertSee('Export project PDF');
+
+        $response = $this->post(route('projects.export', $project), [
+            'sections' => ['handover', 'contracts'],
+            'flowchart_mode' => 'all',
+        ])->assertOk()
+            ->assertHeader('Content-Type', 'application/pdf');
+        $this->assertStringStartsWith('%PDF-', $response->getContent());
+        $this->assertStringContainsString('website-handover-guide.pdf', $response->getContent());
+        $this->assertStringContainsString('website-contract.pdf', $response->getContent());
+
+        $project->load([
+            'checklists.items',
+            'approvals.respondedBy',
+            'projectDocuments' => fn ($query) => $query->whereIn('category', ['handover', 'contract']),
+        ]);
+        $pdfHtml = view('projects.pdf', [
+            'project' => $project,
+            'sections' => ['handover', 'contracts'],
+            'flowCharts' => collect(),
+            'flowChartImages' => collect(),
+            'projectPhotos' => collect(),
+            'handoverDocuments' => $project->projectDocuments->where('category', 'handover'),
+            'contractDocuments' => $project->projectDocuments->where('category', 'contract'),
+        ])->render();
+
+        foreach ([
+            'Client handover',
+            'Production testing complete',
+            'Alex Client',
+            'Handover guide',
+            $handoverDocument->original_name,
+            'Contracts and approvals',
+            'Website services contract',
+            $contractDocument->original_name,
+            'Staff only',
+            'Pending',
+        ] as $content) {
+            $this->assertStringContainsString($content, $pdfHtml);
+        }
     }
 
     public function test_project_customer_and_assignee_sections_offer_ajax_management_actions(): void
@@ -454,7 +602,7 @@ class ProjectDetailsExportTest extends TestCase
         $this->assertStringContainsString('Internal planning', $pdfHtml);
         $this->assertStringContainsString('Staff only', $pdfHtml);
         preg_match_all('/\/Type\s*\/Page\b/', $response->getContent(), $pageMatches);
-        $this->assertCount(4, $pageMatches[0], 'Project details followed by an oversized chart should include its continuation page.');
+        $this->assertCount(13, $pageMatches[0], 'Project chapters should retain their divider pages and include the oversized chart continuation.');
         $this->assertFalse(collect($queries)->contains(fn (string $sql): bool => str_contains(strtolower($sql), 'from "tasks"')));
 
         $flowChartOnlyResponse = $this->post(route('projects.export', $project), [
@@ -463,7 +611,7 @@ class ProjectDetailsExportTest extends TestCase
         ]);
         $flowChartOnlyResponse->assertOk();
         preg_match_all('/\/Type\s*\/Page\b/', $flowChartOnlyResponse->getContent(), $flowChartOnlyPages);
-        $this->assertCount(3, $flowChartOnlyPages[0], 'The oversized flow chart should continue on a second page.');
+        $this->assertCount(5, $flowChartOnlyPages[0], 'The report cover, chapter divider, and oversized flow chart continuation should all be present.');
 
         $flowCharts = FlowChart::query()->whereIn('id', [$chart->id, $secondChart->id])->get();
         $flowCharts->each(fn (FlowChart $flowChart) => $flowChart->makeVisible('steps'));
@@ -478,6 +626,8 @@ class ProjectDetailsExportTest extends TestCase
         ])->render();
         $this->assertSame(3, substr_count($pdfHtml, 'class="flow-chart-page"'));
         $this->assertStringContainsString('<pagebreak />', $pdfHtml);
+        $this->assertStringContainsString('CHAPTER 01', $pdfHtml);
+        $this->assertStringContainsString('Figure 1.1 — Booking process flow.', $pdfHtml);
         $this->assertSame(3, substr_count($pdfHtml, 'src="data:image/png;base64,'));
         $this->assertSame(3, substr_count($pdfHtml, '<div align="center">'));
         $this->assertStringContainsString('Flow chart: Booking process flow', $pdfHtml);

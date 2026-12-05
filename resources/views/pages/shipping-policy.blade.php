@@ -33,12 +33,12 @@
 
                             <div class="mb-3">
                                 <h2 class="h4 fw-bold text-1000">{{ __('Delivery arrangements') }}</h2>
-                                <p class="text-700 mb-0">{{ __('Delivery method, destination coverage, charges, and estimated timing are confirmed for each order. Courier availability may depend on the destination and the size or handling requirements of the goods. Do not assume international delivery is available unless we confirm it.') }}</p>
+                                <p class="text-700 mb-0">{{ __('Online shop deliveries are normally sent by OneStop courier. For addresses within approximately 7 km of our Kampar location, we can arrange delivery by company car. We will confirm the available method, estimated timing, and any delivery charge before completing the order. Deliveries outside this area depend on destination and item size or handling requirements; international delivery is available only if we confirm it.') }}</p>
                             </div>
 
                             <div class="mb-3">
                                 <h2 class="h4 fw-bold text-1000">{{ __('Order tracking') }}</h2>
-                                <p class="text-700 mb-0">{{ __('When a courier shipment is arranged, we will provide a tracking reference when available. Carrier tracking may take time to update after collection.') }}</p>
+                                <p class="text-700 mb-0">{{ __('When OneStop provides a tracking number, we add it to your order details after dispatch. Live courier updates are not shown on this website; use the number on OneStop’s tracking service. Tracking can take time to become available after collection.') }}</p>
                             </div>
 
                             <div class="mb-3">
@@ -52,7 +52,7 @@
                             </div>
                             <div class="mt-3 mb-0">
                                 <h2 class="h4 fw-bold text-1000">{{ __('Policy date') }}</h2>
-                                <p class="text-700 mb-0">{{ __('Effective November 30, 2026.') }}</p>
+                                <p class="text-700 mb-0">{{ __('Effective December 5, 2026.') }}</p>
                             </div>
                         </div>
                     </div>

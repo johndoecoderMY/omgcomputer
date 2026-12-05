@@ -1,6 +1,11 @@
 <style>
-    .navbar-top {
-        z-index: 1030;
+    @media (min-width: 1200px) {
+        html.navbar-vertical-collapsed .navbar-vertical.navbar-expand-xl + .content .navbar-top,
+        html.navbar-vertical-collapsed .navbar-vertical.navbar-expand-xl.navbar-card + .content .navbar-top,
+        html.navbar-vertical-collapsed .navbar-vertical.navbar-expand-xl.navbar-inverted + .content .navbar-top,
+        html.navbar-vertical-collapsed .navbar-vertical.navbar-expand-xl.navbar-vibrant + .content .navbar-top {
+            padding-left: 1rem;
+        }
     }
 </style>
 

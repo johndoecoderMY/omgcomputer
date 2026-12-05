@@ -2290,8 +2290,8 @@ class ShopTest extends TestCase
 
         $this->get(route('shop.panel'))
             ->assertOk()
-            ->assertSee('.navbar-top {', false)
-            ->assertSee('z-index: 1030;', false)
+            ->assertSee('html.navbar-vertical-collapsed .navbar-vertical.navbar-expand-xl + .content .navbar-top', false)
+            ->assertSee('padding-left: 1rem;', false)
             ->assertSee('data-navbar-settings-button', false)
             ->assertSee('data-shop-cart-button', false)
             ->assertSee('data-cart-preview-list', false)

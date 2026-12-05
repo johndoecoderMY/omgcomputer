@@ -195,7 +195,7 @@ Route::middleware(['auth', 'password.changed', 'verified', 'role:admin|member'])
 Route::get('/error-pages/{code}', function (string $code) {
     abort_unless(in_array($code, ['403', '404', '419', '429', '500', '503'], true), 404);
 
-    return response()->view("errors.{$code}", [], (int) $code);
+    return response()->view("errors.{$code}");
 })->middleware(['auth', 'password.changed', 'verified', 'not-customer'])->name('error-pages.preview');
 
 Route::prefix('book')->name('bookings.')->middleware(SetPublicLocale::class)->controller(BookingController::class)->group(function (): void {

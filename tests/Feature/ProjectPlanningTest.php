@@ -29,9 +29,10 @@ class ProjectPlanningTest extends TestCase
             ->assertSee('<li class="breadcrumb-item"><a href="'.route('projects.index').'">Projects</a></li>', false)
             ->assertSee('<li class="breadcrumb-item"><a href="'.route('projects.show', $project).'">Procurement platform</a></li>', false)
             ->assertSee('<li class="breadcrumb-item active" aria-current="page">Plan &amp; build</li>', false)
-            ->assertSee('<form method="POST" action="'.route('projects.export', $project).'" target="_blank">', false)
+            ->assertSee('data-bs-target="#project-export-modal"', false)
+            ->assertSee('id="project-export-modal"', false)
+            ->assertSee('Export PDF')
             ->assertSee('name="sections[]" value="planning"', false)
-            ->assertSee('Export planning PDF')
             ->assertSee('href="#planning-requirements-heading"', false)
             ->assertDontSee('aria-label="Planning sections"', false)
             ->assertDontSee('<a class="btn btn-outline-primary" href="'.route('projects.tasks.index', $project).'"', false)
@@ -45,6 +46,15 @@ class ProjectPlanningTest extends TestCase
             ->assertSee('Stage 1 of 8')
             ->assertSee('aria-current="step"', false)
             ->assertSee('id="edit-project-brief-modal"', false)
+            ->assertDontSee('Export planning &amp; delivery PDF', false)
+            ->assertDontSee('Includes handover and all contract files', false)
+            ->assertSee('class="nav nav-tabs flex-nowrap overflow-x-auto overflow-y-hidden mb-4"', false)
+            ->assertSee('aria-label="Project workspace"', false)
+            ->assertSee('aria-current="page"', false)
+            ->assertSee('name="sections[]" value="proposal"', false)
+            ->assertSee('name="sections[]" value="handover"', false)
+            ->assertSee('name="sections[]" value="contracts"', false)
+            ->assertSee('name="flowchart_mode" value="all"', false)
             ->assertSee('Requirements')
             ->assertSee('data-bs-target="#create-requirement-modal"', false)
             ->assertSee('id="create-requirement-modal"', false)
@@ -58,6 +68,14 @@ class ProjectPlanningTest extends TestCase
             ->assertSee('Roadmap and milestones')
             ->assertSee('Testing and issues');
         $this->assertSame(4, substr_count($planningResponse->getContent(), 'data-project-overview-stat'));
+        $this->assertMatchesRegularExpression(
+            '/name="sections\[\]" value="proposal" id="export-proposal"\s+checked/',
+            $planningResponse->getContent(),
+        );
+        $this->assertDoesNotMatchRegularExpression(
+            '/name="sections\[\]" value="overview" id="export-overview"\s+checked/',
+            $planningResponse->getContent(),
+        );
         $planningResponse->assertSee('Planning')
             ->assertSee('0 requirements')
             ->assertSee('0 modules · 0 features');

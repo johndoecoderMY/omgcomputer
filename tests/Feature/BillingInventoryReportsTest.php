@@ -2040,6 +2040,8 @@ class BillingInventoryReportsTest extends TestCase
             ->get(route('billing.documents.show', $quotation))
             ->assertOk()
             ->assertSee('A responsive website that improves mobile enquiries and makes services easier to find.')
+            ->assertSee('Website concept preview')
+            ->assertSee('illustrative HTML mockup, not a final design')
             ->assertSee('<ul><li>Five responsive pages</li><li>A contact form</li></ul>', false)
             ->assertDontSee('alert(1)')
             ->assertSee('Up to 3 revision rounds are included.')
