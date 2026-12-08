@@ -2,6 +2,7 @@
 
 @section('title', 'About OMG Computer in Kampar, Perak')
 @section('meta_description', 'Meet OMG Computer, based in Kampar, Perak. We provide practical computer repair, upgrades, custom PCs, and website services with clear advice and friendly support.')
+@section('meta_robots', 'index,follow')
 @section('og_image', asset('assets/img/omg/repair-board-work-900.webp'))
 @section('og_image_alt', 'A close-up of computer repair work at OMG Computer.')
 

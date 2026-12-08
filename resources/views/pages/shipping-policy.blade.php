@@ -2,6 +2,7 @@
 
 @section('title', 'Shipping Policy')
 @section('meta_description', 'Review delivery, shipping, returns, collection, and order fulfilment details for purchases from the OMG Computer online shop.')
+@section('meta_robots', 'index,follow')
 
 @section('content')
     @include('pages.partials.hero', [

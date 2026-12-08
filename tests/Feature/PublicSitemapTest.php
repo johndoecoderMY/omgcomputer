@@ -17,6 +17,7 @@ class PublicSitemapTest extends TestCase
     {
         Storage::fake('public');
         $this->seed(WebsitePreviewSeeder::class);
+        config(['seo.indexing_enabled' => true]);
 
         $availableProduct = InventoryPart::query()->create([
             'name' => 'Available product',
@@ -49,10 +50,14 @@ class PublicSitemapTest extends TestCase
             ->assertSee('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">', false)
             ->assertSee('<loc>'.url('/').'</loc>', false)
             ->assertSee('<loc>'.route('about').'</loc>', false)
+            ->assertSee('<loc>'.route('bookings.create').'</loc>', false)
             ->assertSee('<loc>'.route('repairs.track.form').'</loc>', false)
             ->assertSee('<loc>'.route('shop.public').'</loc>', false)
             ->assertSee('<loc>'.route('website-previews.index').'</loc>', false)
             ->assertSee('<loc>'.route('data-deletion.instructions').'</loc>', false)
+            ->assertSee('<loc>'.route('privacy').'</loc>', false)
+            ->assertSee('<loc>'.route('refund-policy').'</loc>', false)
+            ->assertSee('<loc>'.route('shipping-policy').'</loc>', false)
             ->assertSee('<loc>'.route('terms').'</loc>', false)
             ->assertDontSee('<loc>'.route('toc').'</loc>', false)
             ->assertSee(route('website-previews.concepts.show', 'landing-page'), false)
@@ -131,7 +136,7 @@ class PublicSitemapTest extends TestCase
         $this->get(route('toc'))->assertRedirect(route('terms'));
     }
 
-    public function test_sitemap_excludes_pages_marked_noindex_when_global_indexing_is_disabled(): void
+    public function test_requested_pages_remain_indexable_when_global_indexing_is_disabled(): void
     {
         Storage::fake('public');
         $this->seed(WebsitePreviewSeeder::class);
@@ -143,10 +148,29 @@ class PublicSitemapTest extends TestCase
             ->assertSee('<loc>'.route('terms').'</loc>', false)
             ->assertSee('<loc>'.route('website-previews.index').'</loc>', false)
             ->assertSee('<loc>'.route('website-previews.concepts.show', 'landing-page').'</loc>', false)
-            ->assertDontSee('<loc>'.route('about').'</loc>', false)
+            ->assertSee('<loc>'.route('about').'</loc>', false)
+            ->assertSee('<loc>'.route('bookings.create').'</loc>', false)
+            ->assertSee('<loc>'.route('data-deletion.instructions').'</loc>', false)
+            ->assertSee('<loc>'.route('privacy').'</loc>', false)
+            ->assertSee('<loc>'.route('refund-policy').'</loc>', false)
+            ->assertSee('<loc>'.route('shipping-policy').'</loc>', false)
             ->assertDontSee('<loc>'.route('repairs.track.form').'</loc>', false)
             ->assertDontSee('<loc>'.route('shop.public').'</loc>', false)
             ->assertDontSee('<loc>'.route('website-previews.concepts.show', 'dashboard').'</loc>', false);
+
+        foreach ([
+            route('about'),
+            route('bookings.create'),
+            route('data-deletion.instructions'),
+            route('privacy'),
+            route('refund-policy'),
+            route('shipping-policy'),
+            route('terms'),
+        ] as $url) {
+            $this->get($url)
+                ->assertOk()
+                ->assertSee('<meta name="robots" content="index,follow">', false);
+        }
 
         $this->get(route('website-previews.index'))
             ->assertOk()

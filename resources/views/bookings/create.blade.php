@@ -2,6 +2,7 @@
 
 @section('title', __('Book an appointment'))
 @section('meta_description', __('Book a computer repair service or FYP consultation with OMG Computer in Kampar, Perak.'))
+@section('meta_robots', 'index,follow')
 
 @push('styles')
     <link rel="stylesheet" href="{{ asset('vendors/leaflet/leaflet.css') }}">

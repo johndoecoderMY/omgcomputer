@@ -2,6 +2,7 @@
 
 @section('title', 'Refund Policy')
 @section('meta_description', 'Review refund and cancellation information for OMG Computer repairs, bookings, online shop orders, and payments.')
+@section('meta_robots', 'index,follow')
 
 @section('content')
     @include('pages.partials.hero', [

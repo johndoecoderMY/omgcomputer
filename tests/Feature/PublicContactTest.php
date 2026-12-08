@@ -47,7 +47,7 @@ class PublicContactTest extends TestCase
 
         config(['seo.indexing_enabled' => false]);
 
-        $this->get(route('about'))
+        $this->get(route('repairs.track.form'))
             ->assertOk()
             ->assertSee('<meta name="robots" content="noindex,follow">', false);
     }

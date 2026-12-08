@@ -2,6 +2,7 @@
 
 @section('title', 'Data Deletion Instructions')
 @section('meta_description', 'Learn how to disconnect Facebook data and request deletion of personal information associated with OMG Computer apps.')
+@section('meta_robots', 'index,follow')
 
 @section('content')
     @include('pages.partials.hero', [
