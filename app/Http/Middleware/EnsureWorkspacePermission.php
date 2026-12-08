@@ -65,6 +65,7 @@ class EnsureWorkspacePermission
 
         if ($user->hasRole('customer') && in_array((string) $request->route()?->getName(), [
             'projects.enhancements.approvals.respond',
+            'projects.enhancements.approvals.signature',
             'projects.enhancements.revision-requests.store',
             'projects.enhancements.revision-requests.attachments.show',
             'shop.products.purchase',

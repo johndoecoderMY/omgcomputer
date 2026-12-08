@@ -11,6 +11,9 @@
         $pageTitle = $pageTitle !== '' ? $pageTitle : 'OMG Computer';
     @endphp
     <title>{{ str_ends_with($pageTitle, '| OMG Computer') || $pageTitle === 'OMG Computer' ? $pageTitle : $pageTitle.' | OMG Computer' }}</title>
+    @if (filled(config('services.meta.domain_verification')))
+        <meta name="facebook-domain-verification" content="{{ config('services.meta.domain_verification') }}">
+    @endif
 
     <!-- ===============================================--><!--    Favicons--><!-- ===============================================-->
     <link rel="apple-touch-icon" sizes="180x180" href="{{ asset('assets/img/omg/apple-touch-icon.png') }}">

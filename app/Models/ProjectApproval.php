@@ -10,6 +10,7 @@ class ProjectApproval extends Model
     protected $fillable = [
         'project_id', 'created_by_user_id', 'responded_by_user_id', 'type', 'title',
         'description', 'status', 'customer_response', 'responded_at', 'requires_signature', 'signer_name',
+        'signature_path',
     ];
 
     protected function casts(): array

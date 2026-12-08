@@ -2,9 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Models\Project;
 use App\Models\ProjectChecklist;
 use App\Models\ProjectChecklistItem;
-use App\Models\Project;
 use App\Models\ProjectDocument;
 use App\Models\User;
 use Database\Seeders\PlannerRoleSeeder;
@@ -125,6 +125,7 @@ class ProjectHandoverTest extends TestCase
                 'status' => 'approved',
                 'signer_name' => 'Authorized Client',
                 'acceptance_confirmed' => '1',
+                'signature_data' => $this->signatureData(),
             ])->assertRedirect();
 
         $this->assertDatabaseHas('project_approvals', [
@@ -133,6 +134,7 @@ class ProjectHandoverTest extends TestCase
             'signer_name' => 'Authorized Client',
             'responded_by_user_id' => $customer->id,
         ]);
+        $this->assertNotNull($approval->fresh()->signature_path);
         $this->assertDatabaseHas('project_checklist_items', [
             'project_checklist_id' => $checklist->id,
             'title' => 'Client sign-off recorded',
@@ -177,6 +179,87 @@ class ProjectHandoverTest extends TestCase
             ->get(route('projects.show', $project))
             ->assertOk()
             ->assertSee('Contract approval: Website services contract')
-            ->assertSee('Website services contract');
+            ->assertSee('Website services contract')
+            ->assertSee('Draw your signature')
+            ->assertSee('Upload signature image')
+            ->assertSee('Preview signature');
+
+        $this->actingAs($customer)
+            ->patch(route('projects.enhancements.approvals.respond', [$project, $approval]), [
+                'status' => 'approved',
+                'signer_name' => 'Authorized Client',
+                'acceptance_confirmed' => '1',
+            ])->assertRedirect()
+            ->assertSessionHasErrors('signature_data');
+        $this->assertSame('pending', $approval->fresh()->status);
+
+        $this->actingAs($customer)
+            ->patch(route('projects.enhancements.approvals.respond', [$project, $approval]), [
+                'status' => 'approved',
+                'signer_name' => 'Authorized Client',
+                'acceptance_confirmed' => '1',
+                'signature_data' => $this->signatureData(false),
+            ])->assertRedirect()
+            ->assertSessionHasErrors('signature_data');
+        $this->assertSame('pending', $approval->fresh()->status);
+
+        $this->actingAs($customer)
+            ->patch(route('projects.enhancements.approvals.respond', [$project, $approval]), [
+                'status' => 'approved',
+                'signer_name' => 'Authorized Client',
+                'acceptance_confirmed' => '1',
+                'signature_data' => $this->signatureData(),
+            ])->assertRedirect();
+
+        $approval->refresh();
+        $this->assertSame('approved', $approval->status);
+        $this->assertSame('Authorized Client', $approval->signer_name);
+        $this->assertNotNull($approval->signature_path);
+        Storage::disk('local')->assertExists($approval->signature_path);
+        $this->actingAs($customer)
+            ->get(route('projects.enhancements.approvals.signature', [$project, $approval]))
+            ->assertOk()
+            ->assertHeader('content-type', 'image/png');
+        $this->actingAs(User::factory()->create()->assignRole('customer'))
+            ->get(route('projects.enhancements.approvals.signature', [$project, $approval]))
+            ->assertNotFound();
+        $this->actingAs($customer)
+            ->get(route('projects.show', $project))
+            ->assertOk()
+            ->assertSee(route('projects.enhancements.approvals.signature', [$project, $approval]), false);
+        $project->load([
+            'approvals.respondedBy',
+            'projectDocuments' => fn ($query) => $query->where('category', 'contract'),
+        ]);
+        $pdfHtml = view('projects.pdf', [
+            'project' => $project,
+            'sections' => ['contracts'],
+            'flowCharts' => collect(),
+            'flowChartImages' => collect(),
+            'projectPhotos' => collect(),
+            'contractDocuments' => $project->projectDocuments,
+            'handoverDocuments' => collect(),
+        ])->render();
+        $this->assertStringContainsString(
+            'data:image/png;base64,'.base64_encode(Storage::disk('local')->get($approval->signature_path)),
+            $pdfHtml,
+        );
+    }
+
+    private function signatureData(bool $withInk = true): string
+    {
+        $image = imagecreatetruecolor(800, 240);
+        $white = imagecolorallocate($image, 255, 255, 255);
+        $black = imagecolorallocate($image, 20, 35, 45);
+        imagefill($image, 0, 0, $white);
+        if ($withInk) {
+            imageline($image, 50, 150, 300, 90, $black);
+        }
+        ob_start();
+        imagepng($image);
+        $png = ob_get_clean();
+        imagedestroy($image);
+
+        return 'data:image/png;base64,'.base64_encode($png);
     }
 }

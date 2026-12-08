@@ -287,6 +287,10 @@
                                     @if ($contractApproval->status === 'approved')
                                         <br>Signed by {{ $contractApproval->signer_name ?: $contractApproval->respondedBy?->name ?: 'Client' }}
                                         @if ($contractApproval->responded_at)<br>{{ $contractApproval->responded_at->format('M j, Y g:i A') }}@endif
+                                        @if ($contractApproval->signature_path && \Illuminate\Support\Facades\Storage::disk('local')->exists($contractApproval->signature_path))
+                                            <br><img src="data:image/png;base64,{{ base64_encode(\Illuminate\Support\Facades\Storage::disk('local')->get($contractApproval->signature_path)) }}"
+                                                alt="Signature from {{ $contractApproval->signer_name ?: 'the client' }}" style="width: 180px; height: 54px">
+                                        @endif
                                     @endif
                                 @else
                                     No approval requested

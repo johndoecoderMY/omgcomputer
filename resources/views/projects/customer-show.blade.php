@@ -363,12 +363,19 @@
                             Signed by {{ $approval->signer_name ?: $approval->respondedBy?->name ?: 'client' }}
                             @if ($approval->responded_at) on {{ $approval->responded_at->format('M j, Y g:i A') }}@endif
                         </p>
+                        @if ($approval->signature_path)
+                            <img class="img-fluid border rounded mt-2" style="max-width: 400px"
+                                src="{{ route('projects.enhancements.approvals.signature', [$project, $approval]) }}"
+                                alt="Signature from {{ $approval->signer_name ?: 'the client' }}">
+                        @endif
                     @endif
                     @if ($approval->status === 'pending')
-                        <form method="POST" action="{{ route('projects.enhancements.approvals.respond', [$project, $approval]) }}" class="row g-2 mt-2">
+                        <form method="POST" action="{{ route('projects.enhancements.approvals.respond', [$project, $approval]) }}"
+                            class="row g-2 mt-2" @if ($approval->requires_signature) data-signature-form @endif>
                             @csrf @method('PATCH')
                             <div class="col-md-4">
-                                <select class="form-select form-select-sm" name="status" required>
+                                <select class="form-select form-select-sm" name="status" required
+                                    @if ($approval->requires_signature) data-signature-status @endif>
                                     <option value="approved">Approve</option>
                                     <option value="changes_requested">Request changes</option>
                                     <option value="rejected">Reject</option>
@@ -378,24 +385,51 @@
                                 <div class="col-md-4">
                                     <label class="visually-hidden" for="approval-signer-{{ $approval->id }}">Authorized signatory name</label>
                                     <input class="form-control form-control-sm" id="approval-signer-{{ $approval->id }}"
-                                        name="signer_name" maxlength="180" placeholder="Authorized signatory (required to approve)">
+                                        name="signer_name" maxlength="180" placeholder="Authorized signatory (required to approve)"
+                                        data-signature-name>
                                 </div>
                                 <div class="col-12">
                                     <div class="form-check">
                                         <input class="form-check-input" type="checkbox" name="acceptance_confirmed" value="1"
-                                            id="approval-confirm-{{ $approval->id }}">
+                                            id="approval-confirm-{{ $approval->id }}" data-signature-confirm>
                                         <label class="form-check-label small" for="approval-confirm-{{ $approval->id }}">
                                             I am authorized to approve this document or handover on behalf of the client.
                                         </label>
                                     </div>
-                                    <div class="form-text">Your name, customer account, and response time will be recorded. This is an approval record, not a certified digital signature.</div>
+                                    <div class="form-text">Draw your signature using touch or a mouse, or upload an image of it. Review the preview before approving. Your name, signature, customer account, and response time will be recorded; this is not a certified digital-signature service.</div>
+                                </div>
+                                <div class="col-12" data-signature-editor>
+                                    <label class="form-label small mb-1" for="approval-canvas-{{ $approval->id }}">Draw your signature</label>
+                                    <canvas id="approval-canvas-{{ $approval->id }}" width="800" height="240"
+                                        class="border rounded w-100" style="max-width: 800px; touch-action: none; background: #fff"
+                                        aria-label="Draw your signature here"></canvas>
+                                    <div class="d-flex flex-wrap gap-2 mt-2">
+                                        <button class="btn btn-sm btn-outline-secondary" type="button" data-signature-clear>Clear signature</button>
+                                        <label class="btn btn-sm btn-outline-secondary mb-0" for="approval-image-{{ $approval->id }}">Upload signature image</label>
+                                        <input class="visually-hidden" id="approval-image-{{ $approval->id }}" type="file"
+                                            accept="image/png,image/jpeg,image/webp" data-signature-upload>
+                                    </div>
+                                    <div class="form-text">PNG, JPG or WebP. The image is fitted to the signature area.</div>
+                                    <input type="hidden" name="signature_data" data-signature-data>
+                                    <button class="btn btn-sm btn-primary mt-2" type="button" data-signature-preview>Preview signature</button>
+                                </div>
+                                <div class="col-12 d-none" data-signature-review>
+                                    <p class="small fw-semibold mb-1">Review your signature</p>
+                                    <img class="img-fluid border rounded d-block" style="max-width: 400px"
+                                        alt="Preview of your signature" data-signature-preview-image>
+                                    <div class="d-flex flex-wrap gap-2 mt-2">
+                                        <button class="btn btn-sm btn-outline-secondary" type="button" data-signature-edit>Edit signature</button>
+                                        <button class="btn btn-sm btn-primary" type="submit" data-signature-approve>Approve with this signature</button>
+                                    </div>
                                 </div>
                             @endif
                             <div class="col-md-{{ $approval->requires_signature ? 10 : 6 }}">
                                 <label class="visually-hidden" for="approval-response-{{ $approval->id }}">Comment</label>
                                 <input class="form-control form-control-sm" id="approval-response-{{ $approval->id }}" name="customer_response" placeholder="Comment (optional)">
                             </div>
-                            <div class="col-md-2"><button class="btn btn-sm btn-primary w-100">Submit</button></div>
+                            <div class="col-md-2" @if ($approval->requires_signature) data-signature-submit @endif>
+                                <button class="btn btn-sm btn-primary w-100">Submit response</button>
+                            </div>
                         </form>
                     @endif
                 </article>
@@ -512,6 +546,140 @@
 @endsection
 
 @push('scripts')
+<script>
+    (() => {
+        document.querySelectorAll('[data-signature-form]').forEach((form) => {
+            const canvas = form.querySelector('canvas');
+            const context = canvas.getContext('2d');
+            const status = form.querySelector('[data-signature-status]');
+            const signerName = form.querySelector('[data-signature-name]');
+            const acceptance = form.querySelector('[data-signature-confirm]');
+            const editor = form.querySelector('[data-signature-editor]');
+            const review = form.querySelector('[data-signature-review]');
+            const previewButton = form.querySelector('[data-signature-preview]');
+            const previewImage = form.querySelector('[data-signature-preview-image]');
+            const signatureData = form.querySelector('[data-signature-data]');
+            const normalSubmit = form.querySelector('[data-signature-submit]');
+            const upload = form.querySelector('[data-signature-upload]');
+            let drawing = false;
+            let hasInk = false;
+            let previewed = false;
+
+            const clearCanvas = () => {
+                context.fillStyle = '#fff';
+                context.fillRect(0, 0, canvas.width, canvas.height);
+                hasInk = false;
+                signatureData.value = '';
+                previewed = false;
+                review.classList.add('d-none');
+                syncControls();
+            };
+
+            const syncControls = () => {
+                const requiresSignature = status.value === 'approved';
+                signerName.required = requiresSignature;
+                acceptance.required = requiresSignature;
+                editor.classList.toggle('d-none', !requiresSignature || previewed);
+                review.classList.toggle('d-none', !requiresSignature || !previewed);
+                normalSubmit.classList.toggle('d-none', requiresSignature);
+            };
+
+            const position = (event) => {
+                const bounds = canvas.getBoundingClientRect();
+                return {
+                    x: (event.clientX - bounds.left) * canvas.width / bounds.width,
+                    y: (event.clientY - bounds.top) * canvas.height / bounds.height,
+                };
+            };
+
+            context.lineWidth = 3;
+            context.lineCap = 'round';
+            context.lineJoin = 'round';
+            clearCanvas();
+
+            canvas.addEventListener('pointerdown', (event) => {
+                event.preventDefault();
+                drawing = true;
+                hasInk = true;
+                canvas.setPointerCapture(event.pointerId);
+                const point = position(event);
+                context.beginPath();
+                context.moveTo(point.x, point.y);
+                context.lineTo(point.x + 0.1, point.y + 0.1);
+                context.stroke();
+            });
+            canvas.addEventListener('pointermove', (event) => {
+                if (!drawing) return;
+                event.preventDefault();
+                const point = position(event);
+                context.lineTo(point.x, point.y);
+                context.stroke();
+            });
+            const finishStroke = () => {
+                drawing = false;
+                context.beginPath();
+            };
+            canvas.addEventListener('pointerup', finishStroke);
+            canvas.addEventListener('pointercancel', finishStroke);
+            form.querySelector('[data-signature-clear]').addEventListener('click', clearCanvas);
+
+            upload.addEventListener('change', () => {
+                const file = upload.files[0];
+                if (!file) return;
+                if (file.type && !['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+                    window.alert('Choose a PNG, JPG, or WebP signature image.');
+                    upload.value = '';
+                    return;
+                }
+
+                const reader = new FileReader();
+                reader.onerror = () => window.alert('The signature image could not be read. Please choose another image.');
+                reader.onload = () => {
+                    const image = new Image();
+                    image.onerror = () => window.alert('The signature image could not be opened. Please choose another image.');
+                    image.onload = () => {
+                        context.fillStyle = '#fff';
+                        context.fillRect(0, 0, canvas.width, canvas.height);
+                        const scale = Math.min(canvas.width / image.width, canvas.height / image.height);
+                        const width = image.width * scale;
+                        const height = image.height * scale;
+                        context.drawImage(image, (canvas.width - width) / 2, (canvas.height - height) / 2, width, height);
+                        hasInk = true;
+                        previewed = false;
+                        signatureData.value = '';
+                        review.classList.add('d-none');
+                        syncControls();
+                    };
+                    image.src = reader.result;
+                };
+                reader.readAsDataURL(file);
+            });
+
+            previewButton.addEventListener('click', () => {
+                if (!form.reportValidity()) return;
+                if (!hasInk) {
+                    window.alert('Draw your signature or upload an image before previewing it.');
+                    return;
+                }
+                signatureData.value = canvas.toDataURL('image/png');
+                previewImage.src = signatureData.value;
+                previewed = true;
+                syncControls();
+            });
+            form.querySelector('[data-signature-edit]').addEventListener('click', () => {
+                previewed = false;
+                signatureData.value = '';
+                syncControls();
+            });
+            status.addEventListener('change', () => {
+                previewed = false;
+                signatureData.value = '';
+                syncControls();
+            });
+            syncControls();
+        });
+    })();
+</script>
 <script>
     (() => {
         const sideVector = {

@@ -32,10 +32,10 @@ use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ProjectController;
+use App\Http\Controllers\ProjectEnhancementController;
 use App\Http\Controllers\ProjectEventController;
 use App\Http\Controllers\ProjectExportController;
 use App\Http\Controllers\ProjectLogoController;
-use App\Http\Controllers\ProjectEnhancementController;
 use App\Http\Controllers\ProjectPlanningController;
 use App\Http\Controllers\ProjectTechnologyController;
 use App\Http\Controllers\RepairTicketController;
@@ -682,6 +682,8 @@ Route::middleware(['auth', 'password.changed', 'verified', 'workspace.access'])-
             ->middleware('not-customer')->name('enhancements.approvals.store');
         Route::patch('/{project}/enhancement/approvals/{approval}/respond', [ProjectEnhancementController::class, 'respondToApproval'])
             ->name('enhancements.approvals.respond');
+        Route::get('/{project}/enhancement/approvals/{approval}/signature', [ProjectEnhancementController::class, 'showApprovalSignature'])
+            ->name('enhancements.approvals.signature');
         Route::post('/{project}/enhancement/documents', [ProjectEnhancementController::class, 'storeDocument'])
             ->middleware('not-customer')->name('enhancements.documents.store');
         Route::get('/{project}/enhancement/documents/{document}/download', [ProjectEnhancementController::class, 'downloadDocument'])

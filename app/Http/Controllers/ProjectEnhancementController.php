@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Project;
 use App\Models\Attachment;
+use App\Models\Project;
 use App\Models\ProjectApproval;
 use App\Models\ProjectChecklistItem;
 use App\Models\ProjectCostEntry;
@@ -18,9 +18,11 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use RuntimeException;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class ProjectEnhancementController extends Controller
@@ -172,15 +174,22 @@ class ProjectEnhancementController extends Controller
             'status' => ['required', Rule::in(['approved', 'changes_requested', 'rejected'])],
             'customer_response' => ['nullable', 'string', 'max:5000'],
             'signer_name' => [Rule::requiredIf($isSignoff), 'nullable', 'string', 'max:180'],
+            'signature_data' => [Rule::requiredIf($isCustomerSignoff), 'nullable', 'string', 'max:1500000'],
             'acceptance_confirmed' => [
                 Rule::requiredIf($isCustomerSignoff),
                 $isCustomerSignoff ? 'accepted' : 'nullable',
             ],
         ]);
         unset($data['acceptance_confirmed']);
+        $signaturePath = null;
+        if ($isCustomerSignoff) {
+            $signaturePath = $this->storeApprovalSignature($project, $approval, $data['signature_data']);
+        }
+        unset($data['signature_data']);
         $approval->update([
             ...$data,
             'signer_name' => $isSignoff ? $data['signer_name'] : null,
+            'signature_path' => $signaturePath,
             'responded_by_user_id' => $request->user()->id,
             'responded_at' => now(),
         ]);
@@ -200,6 +209,80 @@ class ProjectEnhancementController extends Controller
         }
 
         return back()->with('success', 'Approval response saved.');
+    }
+
+    public function showApprovalSignature(
+        Request $request,
+        Project $project,
+        ProjectApproval $approval,
+    ): BinaryFileResponse {
+        abort_unless($approval->project_id === $project->id, 404);
+        if ($request->user()->hasRole('customer')) {
+            abort_unless(
+                Project::query()->visibleToCustomer($request->user())->whereKey($project->id)->exists(),
+                404,
+            );
+        }
+        abort_unless($approval->signature_path && Storage::disk('local')->exists($approval->signature_path), 404);
+
+        return response()->file(Storage::disk('local')->path($approval->signature_path), [
+            'Content-Type' => 'image/png',
+            'Cache-Control' => 'private, no-store',
+        ]);
+    }
+
+    private function storeApprovalSignature(Project $project, ProjectApproval $approval, string $signatureData): string
+    {
+        if (! preg_match('/\Adata:image\/png;base64,([A-Za-z0-9+\/=]+)\z/', $signatureData, $matches)) {
+            throw ValidationException::withMessages([
+                'signature_data' => 'Please preview a valid signature before approving.',
+            ]);
+        }
+
+        $image = base64_decode($matches[1], true);
+        $imageInfo = $image === false ? false : getimagesizefromstring($image);
+        if (
+            $image === false
+            || $imageInfo === false
+            || $imageInfo[0] !== 800
+            || $imageInfo[1] !== 240
+            || $imageInfo['mime'] !== 'image/png'
+        ) {
+            throw ValidationException::withMessages([
+                'signature_data' => 'The signature image is invalid. Please draw or upload your signature again.',
+            ]);
+        }
+
+        $decodedImage = imagecreatefromstring($image);
+        if ($decodedImage === false) {
+            throw ValidationException::withMessages([
+                'signature_data' => 'The signature image could not be read. Please draw or upload it again.',
+            ]);
+        }
+
+        $hasInk = false;
+        for ($y = 0; $y < 240 && ! $hasInk; $y++) {
+            for ($x = 0; $x < 800; $x++) {
+                $color = imagecolorat($decodedImage, $x, $y);
+                if (((($color >> 16) & 0xFF) + (($color >> 8) & 0xFF) + ($color & 0xFF)) < 735) {
+                    $hasInk = true;
+                    break;
+                }
+            }
+        }
+        imagedestroy($decodedImage);
+        if (! $hasInk) {
+            throw ValidationException::withMessages([
+                'signature_data' => 'Please add a visible signature before approving.',
+            ]);
+        }
+
+        $path = "project-signatures/{$project->id}/{$approval->id}-".Str::uuid().'.png';
+        if (! Storage::disk('local')->put($path, $image)) {
+            throw new RuntimeException('The client signature image could not be stored.');
+        }
+
+        return $path;
     }
 
     public function storeDocument(Request $request, Project $project): RedirectResponse
@@ -239,7 +322,7 @@ class ProjectEnhancementController extends Controller
                 'created_by_user_id' => $request->user()->id,
                 'type' => 'deliverable',
                 'title' => 'Contract approval: '.$document->title,
-                'description' => 'Please review the shared contract in Project documents. Your approval records the signatory name, customer account, and time.',
+                'description' => 'Please review the shared contract in Project documents. Your approval records the signatory name, signature, customer account, and time.',
                 'status' => 'pending',
                 'requires_signature' => true,
             ]);
