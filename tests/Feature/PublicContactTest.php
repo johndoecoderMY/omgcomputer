@@ -29,11 +29,13 @@ class PublicContactTest extends TestCase
         $robots = file_get_contents(public_path('robots.txt'));
 
         $this->assertIsString($robots);
-        $this->assertStringContainsString("User-agent: *\nAllow: /\n", str_replace("\r\n", "\n", $robots));
-        $this->assertStringNotContainsString("Disallow: /\n", str_replace("\r\n", "\n", $robots));
+        $robots = str_replace("\r\n", "\n", $robots);
+        $this->assertStringContainsString("User-agent: *\nDisallow: /\n\nUser-agent: Googlebot\nAllow: /\n", $robots);
         $this->assertStringContainsString('Disallow: /admin/', $robots);
         $this->assertStringContainsString('Disallow: /track-repair/', $robots);
-        $this->assertStringNotContainsString('Disallow: /track-repair'."\n", str_replace("\r\n", "\n", $robots));
+        $this->assertStringContainsString('Disallow: /pay/invoice/', $robots);
+        $this->assertStringContainsString('Disallow: /shared/', $robots);
+        $this->assertStringNotContainsString('Disallow: /track-repair'."\n", $robots);
         $this->assertStringContainsString('Sitemap: https://omgcomputer.my/sitemap.xml', $robots);
     }
 
@@ -64,6 +66,9 @@ class PublicContactTest extends TestCase
             ->assertSee('"@type": "WebSite"', false)
             ->assertSee('"name": "OMG Computer"', false)
             ->assertSee('"alternateName": "omgcomputer.my"', false)
+            ->assertSee('"@type": "Organization"', false)
+            ->assertSee('"areaServed": "Kampar, Perak, Malaysia"', false)
+            ->assertSee('"telephone": "+60104224350"', false)
             ->assertSee('support@omgcomputer.my')
             ->assertSee('mailto:support@omgcomputer.my', false)
             ->assertSee('Message us on WhatsApp')
@@ -90,6 +95,25 @@ class PublicContactTest extends TestCase
         $this->get('/')
             ->assertOk()
             ->assertSee('<meta name="facebook-domain-verification" content="meta-verification-code">', false);
+    }
+
+    public function test_homepage_structured_data_is_valid_json_and_links_the_organization(): void
+    {
+        $response = $this->get('/');
+        $response->assertOk();
+
+        $this->assertSame(
+            1,
+            preg_match('/<script type="application\/ld\+json">\s*(.*?)\s*<\/script>/s', (string) $response->getContent(), $matches),
+        );
+
+        $structuredData = json_decode($matches[1], true);
+
+        $this->assertSame(JSON_ERROR_NONE, json_last_error());
+        $this->assertSame('https://schema.org', $structuredData['@context']);
+        $this->assertSame('WebSite', $structuredData['@graph'][0]['@type']);
+        $this->assertSame($structuredData['@graph'][1]['@id'], $structuredData['@graph'][0]['publisher']['@id']);
+        $this->assertSame('Organization', $structuredData['@graph'][1]['@type']);
     }
 
     public function test_public_contact_section_hides_default_placeholder_email(): void

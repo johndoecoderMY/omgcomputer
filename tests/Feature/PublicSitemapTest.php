@@ -81,6 +81,7 @@ class PublicSitemapTest extends TestCase
         Storage::fake('public');
         $this->seed(WebsitePreviewSeeder::class);
         config(['services.shop.maintenance' => false]);
+        config(['seo.indexing_enabled' => true]);
 
         $product = InventoryPart::query()->create([
             'name' => 'SEO product',
@@ -102,9 +103,11 @@ class PublicSitemapTest extends TestCase
             route('refund-policy'),
             route('shipping-policy'),
             route('terms'),
-            route('website-previews.concepts.show', 'landing-page'),
             route('shop.public.products.show', $product),
         ];
+        foreach (array_keys(config('website-preview-concepts')) as $slug) {
+            $urls[] = route('website-previews.concepts.show', $slug);
+        }
         $descriptions = [];
         $titles = [];
 
@@ -149,5 +152,14 @@ class PublicSitemapTest extends TestCase
             ->assertOk()
             ->assertSee('<meta name="robots" content="index,follow">', false)
             ->assertSee('<link rel="canonical" href="'.route('website-previews.index').'">', false);
+        $this->get(route('website-previews.concepts.show', 'landing-page'))
+            ->assertOk()
+            ->assertSee('<meta name="robots" content="index,follow">', false);
+        $this->get(route('website-previews.concepts.show', 'dashboard'))
+            ->assertOk()
+            ->assertSee('<meta name="robots" content="noindex,follow">', false);
+        $this->get(route('website-previews.concepts.show', 'pos-catalogue'))
+            ->assertOk()
+            ->assertSee('<meta name="robots" content="noindex,follow">', false);
     }
 }

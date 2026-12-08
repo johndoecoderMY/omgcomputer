@@ -1,4 +1,7 @@
 User-agent: *
+Disallow: /
+
+User-agent: Googlebot
 Allow: /
 Disallow: /admin/
 Disallow: /dashboard
@@ -9,5 +12,7 @@ Disallow: /shop/cart
 Disallow: /shop/checkout
 Disallow: /shop/orders
 Disallow: /track-repair/
+Disallow: /pay/invoice/
+Disallow: /shared/
 
 Sitemap: https://omgcomputer.my/sitemap.xml

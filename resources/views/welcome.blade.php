@@ -8,10 +8,31 @@
     <script type="application/ld+json">
         {
             "@context": "https://schema.org",
-            "@type": "WebSite",
-            "name": "OMG Computer",
-            "alternateName": "omgcomputer.my",
-            "url": @json(url('/'))
+            "@graph": [
+                {
+                    "@type": "WebSite",
+                    "@id": @json(url('/').'#website'),
+                    "name": "OMG Computer",
+                    "alternateName": "omgcomputer.my",
+                    "url": @json(url('/')),
+                    "publisher": {
+                        "@id": @json(url('/').'#organization')
+                    }
+                },
+                {
+                    "@type": "Organization",
+                    "@id": @json(url('/').'#organization'),
+                    "name": "OMG Computer",
+                    "url": @json(url('/')),
+                    "areaServed": "Kampar, Perak, Malaysia",
+                    "contactPoint": {
+                        "@type": "ContactPoint",
+                        "telephone": "+60104224350",
+                        "contactType": "customer service",
+                        "availableLanguage": ["English", "Malay"]
+                    }
+                }
+            ]
         }
     </script>
 @endsection
