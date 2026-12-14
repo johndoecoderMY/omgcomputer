@@ -16,6 +16,8 @@ class WhatsAppInboundMessage extends Model
         'message_type',
         'message_body',
         'received_at',
+        'direction',
+        'status',
     ];
 
     protected function casts(): array

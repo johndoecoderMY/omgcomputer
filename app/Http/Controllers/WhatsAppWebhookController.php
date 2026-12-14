@@ -72,6 +72,19 @@ class WhatsAppWebhookController extends Controller
                     continue;
                 }
 
+                foreach (is_array($value['statuses'] ?? null) ? $value['statuses'] : [] as $delivery) {
+                    if (! is_array($delivery)
+                        || ! is_string($delivery['id'] ?? null)
+                        || ! in_array($delivery['status'] ?? null, ['sent', 'delivered', 'read', 'failed'], true)) {
+                        continue;
+                    }
+
+                    WhatsAppInboundMessage::query()
+                        ->where('meta_message_id', $delivery['id'])
+                        ->where('direction', 'outbound')
+                        ->update(['status' => $delivery['status']]);
+                }
+
                 $contacts = collect(is_array($value['contacts'] ?? null) ? $value['contacts'] : [])
                     ->filter(fn (mixed $contact): bool => is_array($contact) && isset($contact['wa_id']))
                     ->keyBy(fn (array $contact): string => (string) $contact['wa_id']);
@@ -101,6 +114,7 @@ class WhatsAppWebhookController extends Controller
                             'message_type' => $type,
                             'message_body' => $body === null ? null : mb_substr($body, 0, 10000),
                             'received_at' => CarbonImmutable::createFromTimestamp($timestamp),
+                            'direction' => 'inbound',
                         ],
                     );
                 }

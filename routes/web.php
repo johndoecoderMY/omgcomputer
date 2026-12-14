@@ -597,6 +597,7 @@ Route::middleware(['auth', 'password.changed', 'verified', 'workspace.access'])-
     Route::prefix('reports/integrations/whatsapp')->name('reports.integrations.whatsapp.')->middleware('role:admin')->controller(WhatsAppInboxController::class)->group(function (): void {
         Route::get('/inbox', 'index')->name('inbox');
         Route::get('/inbox/poll', 'poll')->name('inbox.poll');
+        Route::post('/inbox/messages', 'send')->name('inbox.send');
     });
     Route::prefix('marketplace-shops')->name('marketplace-shops.')->middleware('role:admin')->controller(MarketplaceShopController::class)->group(function (): void {
         Route::get('/', 'index')->name('index');

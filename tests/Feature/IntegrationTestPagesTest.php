@@ -452,6 +452,7 @@ class IntegrationTestPagesTest extends TestCase
             'contact_name' => 'Example Customer',
             'message_type' => 'text',
             'message_body' => 'I need help with my laptop.',
+            'direction' => 'inbound',
         ]);
     }
 
@@ -491,6 +492,7 @@ class IntegrationTestPagesTest extends TestCase
             ->assertSee('WhatsApp Inbox')
             ->assertSee('Inbox Customer')
             ->assertSee('Are you open today?')
+            ->assertSee('Reply in inbox')
             ->assertSee('Suggest a reply')
             ->assertSee('Open WhatsApp draft')
             ->assertSee('60123456789');
@@ -499,7 +501,115 @@ class IntegrationTestPagesTest extends TestCase
             ->assertOk()
             ->assertHeader('Cache-Control', 'no-store, private')
             ->assertJsonPath('messages.0.wa_id', '60123456789')
-            ->assertJsonPath('messages.0.message_body', 'Are you open today?');
+            ->assertJsonPath('messages.0.message_body', 'Are you open today?')
+            ->assertJsonPath('messages.0.direction', 'inbound');
+    }
+
+    public function test_admin_can_send_whatsapp_message_from_the_inbox_and_see_it_there(): void
+    {
+        $admin = User::factory()->create();
+        Role::findOrCreate('admin', 'web');
+        $admin->assignRole('admin');
+        config([
+            'services.meta.access_token' => 'private-whatsapp-token',
+            'services.meta.whatsapp_phone_number_id' => 'phone-id-123',
+            'services.meta.graph_api_version' => 'v25.0',
+        ]);
+        Http::fake([
+            'https://graph.facebook.com/v25.0/phone-id-123/messages' => Http::response([
+                'messages' => [['id' => 'wamid.outbound-message-1']],
+            ], 200),
+        ]);
+
+        $this->actingAs($admin)->get(route('reports.integrations.whatsapp.inbox'))
+            ->assertOk()
+            ->assertSee('Send a WhatsApp message')
+            ->assertSee('Send via WhatsApp');
+
+        $this->actingAs($admin)->post(route('reports.integrations.whatsapp.inbox.send'), [
+            'to' => '+60123456789',
+            'body' => 'Thanks for contacting us.',
+        ])->assertRedirect(route('reports.integrations.whatsapp.inbox'))
+            ->assertSessionHas('success', 'WhatsApp message sent.');
+
+        Http::assertSent(fn (ClientRequest $request): bool => $request->method() === 'POST'
+            && $request->url() === 'https://graph.facebook.com/v25.0/phone-id-123/messages'
+            && $request->hasHeader('Authorization', 'Bearer private-whatsapp-token')
+            && $request->data()['to'] === '60123456789'
+            && $request->data()['text']['body'] === 'Thanks for contacting us.');
+        $this->assertDatabaseHas('whatsapp_inbound_messages', [
+            'meta_message_id' => 'wamid.outbound-message-1',
+            'wa_id' => '60123456789',
+            'message_body' => 'Thanks for contacting us.',
+            'direction' => 'outbound',
+            'status' => 'sent',
+        ]);
+
+        config(['services.meta.app_secret' => 'webhook-app-secret']);
+        $statusPayload = json_encode([
+            'object' => 'whatsapp_business_account',
+            'entry' => [[
+                'changes' => [[
+                    'field' => 'messages',
+                    'value' => [
+                        'metadata' => ['phone_number_id' => 'phone-id-123'],
+                        'statuses' => [[
+                            'id' => 'wamid.outbound-message-1',
+                            'status' => 'delivered',
+                            'timestamp' => '1792580001',
+                            'recipient_id' => '60123456789',
+                        ]],
+                    ],
+                ]],
+            ]],
+        ], JSON_THROW_ON_ERROR);
+        $signature = 'sha256='.hash_hmac('sha256', $statusPayload, 'webhook-app-secret');
+        $this->call('POST', route('webhooks.whatsapp.receive'), [], [], [], [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_X_HUB_SIGNATURE_256' => $signature,
+        ], $statusPayload)->assertOk();
+        $this->assertDatabaseHas('whatsapp_inbound_messages', [
+            'meta_message_id' => 'wamid.outbound-message-1',
+            'status' => 'delivered',
+        ]);
+
+        $this->actingAs($admin)->get(route('reports.integrations.whatsapp.inbox'))
+            ->assertOk()
+            ->assertSee('You to 60123456789')
+            ->assertSee('Thanks for contacting us.')
+            ->assertSee('Delivered');
+
+        $this->actingAs($admin)->getJson(route('reports.integrations.whatsapp.inbox.poll'))
+            ->assertOk()
+            ->assertJsonPath('messages.0.direction', 'outbound')
+            ->assertJsonPath('messages.0.message_body', 'Thanks for contacting us.')
+            ->assertJsonPath('messages.0.status', 'delivered');
+    }
+
+    public function test_whatsapp_send_failure_is_reported_without_storing_a_successful_message(): void
+    {
+        $admin = User::factory()->create();
+        Role::findOrCreate('admin', 'web');
+        $admin->assignRole('admin');
+        config([
+            'services.meta.access_token' => 'private-whatsapp-token',
+            'services.meta.whatsapp_phone_number_id' => 'phone-id-123',
+            'services.meta.graph_api_version' => 'v25.0',
+        ]);
+        Http::fake([
+            'https://graph.facebook.com/v25.0/phone-id-123/messages' => Http::response([
+                'error' => ['message' => 'Recipient is not allowed in this test account.', 'code' => 131030],
+            ], 400),
+        ]);
+
+        $this->actingAs($admin)->get(route('reports.integrations.whatsapp.inbox'));
+        $this->actingAs($admin)->post(route('reports.integrations.whatsapp.inbox.send'), [
+            'to' => '60123456789',
+            'body' => 'Hello there.',
+        ])->assertRedirect(route('reports.integrations.whatsapp.inbox'))
+            ->assertSessionHasErrors(['body' => 'Meta API error (#131030): Recipient is not allowed in this test account.']);
+
+        $this->assertDatabaseCount('whatsapp_inbound_messages', 0);
     }
 
     public function test_whatsapp_check_reports_meta_auth_failure_without_exposing_token(): void
