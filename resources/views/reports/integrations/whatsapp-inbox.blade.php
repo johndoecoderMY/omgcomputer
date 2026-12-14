@@ -8,7 +8,7 @@
         description="View incoming messages and reply through the WhatsApp Cloud API."
         :back-url="route('reports.integrations.whatsapp')" back-label="WhatsApp setup">
         <x-slot:actions>
-            <span class="small text-body-secondary" id="whatsapp-inbox-status" role="status">Auto-refresh every 15 seconds</span>
+            <span class="small text-body-secondary" id="whatsapp-inbox-status" role="status">Live updates every 5 seconds</span>
         </x-slot:actions>
     </x-page-header>
 
@@ -66,7 +66,7 @@
         <section class="whatsapp-chat" aria-label="Selected conversation">
             @if ($selectedConversation)
                 <header class="whatsapp-chat-header" id="whatsapp-chat-header">
-                    <span class="whatsapp-contact-avatar" aria-hidden="true">
+                    <span class="whatsapp-contact-avatar" id="whatsapp-chat-avatar" aria-hidden="true">
                         {{ mb_strtoupper(mb_substr($selectedConversation['contact_name'] ?: $selectedConversation['wa_id'], 0, 1)) }}
                     </span>
                     <div class="min-w-0">
@@ -77,7 +77,7 @@
                 </header>
             @else
                 <header class="whatsapp-chat-header" id="whatsapp-chat-header">
-                    <span class="whatsapp-contact-avatar" aria-hidden="true"><span class="bi bi-whatsapp"></span></span>
+                    <span class="whatsapp-contact-avatar" id="whatsapp-chat-avatar" aria-hidden="true"><span class="bi bi-whatsapp"></span></span>
                     <div class="min-w-0">
                         <div class="fw-semibold" id="whatsapp-chat-name">New chat</div>
                         <div class="small text-body-secondary" id="whatsapp-chat-number">Enter a recipient number below</div>
@@ -133,6 +133,7 @@
                         <span class="bi bi-send-fill" aria-hidden="true"></span>
                     </button>
                 </div>
+                <div class="small mt-2" id="whatsapp-send-feedback" role="status" aria-live="polite" hidden></div>
                 <div class="whatsapp-compose-note">Free-form messages are allowed within 24 hours of the customer's last message. Outside that window, Meta requires an approved template.</div>
             </form>
         </section>
@@ -190,11 +191,13 @@
         const pollUrl = inbox.dataset.pollUrl;
         const inboxUrl = inbox.dataset.inboxUrl;
         const suggestionsUrl = inbox.dataset.suggestionsUrl;
-        const selectedWaId = inbox.dataset.selectedWaId;
-        const composeMode = inbox.dataset.composeMode === 'true';
+        let activeWaId = inbox.dataset.selectedWaId;
+        let composeMode = inbox.dataset.composeMode === 'true';
         const recipientInput = document.getElementById('whatsapp-send-to');
         const messageInput = document.getElementById('whatsapp-send-body');
         const sendForm = document.getElementById('whatsapp-send-form');
+        const sendButton = sendForm.querySelector('[type="submit"]');
+        const sendFeedback = document.getElementById('whatsapp-send-feedback');
         const searchInput = document.getElementById('whatsapp-conversation-search');
         const suggestionsModal = document.getElementById('whatsapp-copywriting-modal');
         const suggestionsList = document.getElementById('whatsapp-copywriting-list');
@@ -202,6 +205,7 @@
         const suggestionsPreview = document.getElementById('whatsapp-copywriting-preview');
         const useSuggestion = document.getElementById('whatsapp-copywriting-use');
         const openDraft = document.getElementById('whatsapp-copywriting-open');
+        let latestMessages = [];
         let polling = false;
         let suggestions = [];
         let selectedSuggestion = null;
@@ -252,7 +256,7 @@
 
         const renderConversation = (conversation) => {
             const link = document.createElement('a');
-            link.className = `whatsapp-conversation${conversation.wa_id === selectedWaId ? ' active' : ''}`;
+            link.className = `whatsapp-conversation${conversation.wa_id === activeWaId ? ' active' : ''}`;
             const url = new URL(inboxUrl, window.location.origin);
             url.searchParams.set('contact', conversation.wa_id);
             link.href = url.toString();
@@ -329,10 +333,10 @@
         };
 
         const updateThread = (messages) => {
-            if (!selectedWaId || composeMode) return;
+            if (!activeWaId || composeMode) return;
             const keepAtBottom = thread.scrollHeight - thread.scrollTop - thread.clientHeight < 60;
             const threadMessages = messages
-                .filter((message) => message.wa_id === selectedWaId)
+                .filter((message) => message.wa_id === activeWaId)
                 .sort((left, right) => new Date(left.received_at) - new Date(right.received_at));
             const rendered = threadMessages.map(renderMessage);
             if (!rendered.length) {
@@ -343,6 +347,18 @@
             }
             thread.replaceChildren(...rendered);
             if (keepAtBottom) thread.scrollTop = thread.scrollHeight;
+        };
+
+        const activateConversation = (waId, contactName) => {
+            activeWaId = waId;
+            composeMode = false;
+            inbox.dataset.selectedWaId = waId;
+            inbox.dataset.composeMode = 'false';
+            recipientInput.value = waId;
+            document.getElementById('whatsapp-recipient-field').classList.add('d-none');
+            document.getElementById('whatsapp-chat-name').textContent = contactName || waId;
+            document.getElementById('whatsapp-chat-number').textContent = waId;
+            document.getElementById('whatsapp-chat-avatar').textContent = (contactName || waId).slice(0, 1).toUpperCase();
         };
 
         const filterConversations = () => {
@@ -435,6 +451,62 @@
             window.open(url.toString(), '_blank', 'noopener,noreferrer');
         });
 
+        const sendButtonContent = sendButton.innerHTML;
+        sendForm.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            if (sendButton.disabled) return;
+
+            sendButton.disabled = true;
+            sendButton.innerHTML = '<span class="spinner-border spinner-border-sm" aria-hidden="true"></span>';
+            sendFeedback.hidden = true;
+            status.textContent = 'Sending message…';
+
+            try {
+                const response = await fetch(sendForm.action, {
+                    method: 'POST',
+                    headers: {
+                        Accept: 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                    },
+                    credentials: 'same-origin',
+                    body: new FormData(sendForm),
+                });
+                const payload = await response.json().catch(() => ({}));
+                if (response.redirected) {
+                    throw new Error('Your session may have expired. Reload the page and sign in again.');
+                }
+                if (!response.ok) {
+                    const validationMessage = payload.errors?.body?.[0];
+                    throw new Error(validationMessage || payload.message || 'WhatsApp could not send this message.');
+                }
+
+                const sentMessage = payload.sent;
+                if (!sentMessage || typeof sentMessage.wa_id !== 'string') {
+                    throw new Error('The server returned an unexpected response. Refresh the inbox and try again.');
+                }
+                activateConversation(sentMessage.wa_id, sentMessage.contact_name);
+                latestMessages = [sentMessage, ...latestMessages.filter((message) => message.id !== sentMessage.id)]
+                    .sort((left, right) => new Date(right.received_at) - new Date(left.received_at))
+                    .slice(0, 100);
+                updateConversations(latestMessages);
+                updateThread(latestMessages);
+                thread.scrollTop = thread.scrollHeight;
+                messageInput.value = '';
+                sendFeedback.className = 'small mt-2 text-success';
+                sendFeedback.textContent = payload.message || 'Message sent.';
+                sendFeedback.hidden = false;
+                status.textContent = 'Message sent';
+            } catch (error) {
+                sendFeedback.className = 'small mt-2 text-danger';
+                sendFeedback.textContent = error instanceof Error ? error.message : 'WhatsApp could not send this message.';
+                sendFeedback.hidden = false;
+                status.textContent = 'Send failed';
+            } finally {
+                sendButton.disabled = false;
+                sendButton.innerHTML = sendButtonContent;
+            }
+        });
+
         const refresh = async () => {
             if (polling || document.hidden || !inbox) return;
             polling = true;
@@ -446,8 +518,9 @@
                 });
                 if (!response.ok) throw new Error('Could not refresh WhatsApp messages.');
                 const payload = await response.json();
-                updateConversations(payload.messages || []);
-                updateThread(payload.messages || []);
+                latestMessages = payload.messages || [];
+                updateConversations(latestMessages);
+                updateThread(latestMessages);
                 status.textContent = `Updated ${new Date(payload.checked_at).toLocaleTimeString()}`;
             } catch {
                 status.textContent = 'Refresh failed; retrying soon';
@@ -457,14 +530,18 @@
         };
 
         searchInput.addEventListener('input', filterConversations);
+        messageInput.addEventListener('input', () => {
+            sendFeedback.hidden = true;
+        });
         messageInput.addEventListener('keydown', (event) => {
             if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
                 event.preventDefault();
                 sendForm.requestSubmit();
             }
         });
-        if (selectedWaId && !composeMode) thread.scrollTop = thread.scrollHeight;
-        window.setInterval(refresh, 15000);
+        if (activeWaId && !composeMode) thread.scrollTop = thread.scrollHeight;
+        refresh();
+        window.setInterval(refresh, 5000);
     })();
 </script>
 <style>
@@ -482,7 +559,7 @@
     .whatsapp-conversation-title time, .whatsapp-conversation-preview { color: #667781; font-size: .78rem; }
     .whatsapp-conversation-preview { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .whatsapp-no-chats { padding: 2rem 1rem; color: #667781; text-align: center; }
-    .whatsapp-chat { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: #efeae2; }
+    .whatsapp-chat { display: flex; flex-direction: column; width: 100%; height: 100%; min-width: 0; min-height: 0; background: #efeae2; }
     .whatsapp-chat-header { display: flex; flex: 0 0 auto; align-items: center; gap: .75rem; min-height: 68px; padding: .75rem 1rem; background: #f0f2f5; border-bottom: 1px solid #d9e1e8; }
     .whatsapp-thread { display: flex; flex: 1; flex-direction: column; gap: .4rem; min-height: 0; padding: 1.25rem clamp(.75rem, 3vw, 2rem); overflow-y: auto; background-color: #efeae2; background-image: radial-gradient(rgba(84, 101, 111, .06) .7px, transparent .7px); background-size: 15px 15px; }
     .whatsapp-message-row { display: flex; width: 100%; }
@@ -494,7 +571,7 @@
     .whatsapp-message-body { color: #111b21; white-space: pre-wrap; overflow-wrap: anywhere; }
     .whatsapp-message-meta { display: flex; justify-content: flex-end; gap: .4rem; margin-top: .2rem; color: #667781; font-size: .68rem; }
     .whatsapp-thread-empty { margin: auto; padding: .5rem .85rem; border-radius: .5rem; background: rgba(255, 255, 255, .8); color: #667781; text-align: center; }
-    .whatsapp-composer { flex: 0 0 auto; padding: .75rem 1rem .5rem; background: #f0f2f5; border-top: 1px solid #d9e1e8; }
+    .whatsapp-composer { flex: 0 0 auto; margin-top: auto; padding: .75rem 1rem .5rem; background: #f0f2f5; border-top: 1px solid #d9e1e8; }
     .whatsapp-new-recipient { margin-bottom: .5rem; }
     .whatsapp-compose-row { display: flex; align-items: flex-end; gap: .5rem; }
     .whatsapp-compose-row textarea { max-height: 130px; min-height: 42px; resize: vertical; border-radius: 1.25rem; }
@@ -506,7 +583,7 @@
     @media (max-width: 767.98px) {
         .whatsapp-inbox-shell { grid-template-columns: minmax(0, 1fr); height: auto; min-height: 0; }
         .whatsapp-sidebar { max-height: 240px; border-right: 0; border-bottom: 1px solid #d9e1e8; }
-        .whatsapp-chat { min-height: 540px; }
+        .whatsapp-chat { height: auto; min-height: 540px; }
         .whatsapp-bubble { max-width: 88%; }
         .whatsapp-compose-note { padding-left: 0; }
     }

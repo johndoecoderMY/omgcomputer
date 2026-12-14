@@ -70,7 +70,7 @@ class WhatsAppInboxController extends Controller
         ])->header('Cache-Control', 'no-store, private');
     }
 
-    public function send(Request $request, WhatsAppCloudApi $whatsApp): RedirectResponse
+    public function send(Request $request, WhatsAppCloudApi $whatsApp): JsonResponse|RedirectResponse
     {
         $validated = $request->validate([
             'to' => ['required', 'string', 'regex:/^\+?[0-9]{5,15}$/'],
@@ -81,13 +81,13 @@ class WhatsAppInboxController extends Controller
         try {
             $messageId = $whatsApp->sendText($to, $validated['body']);
         } catch (ConnectionException) {
-            return back()->withInput()->withErrors([
-                'body' => 'Could not reach Meta Graph API. Check the server connection and try again.',
-            ]);
+            return $this->sendFailure(
+                $request,
+                'Could not reach Meta Graph API. Check the server connection and try again.',
+                502,
+            );
         } catch (RuntimeException $exception) {
-            return back()->withInput()->withErrors([
-                'body' => $exception->getMessage(),
-            ]);
+            return $this->sendFailure($request, $exception->getMessage(), 422);
         }
 
         $contactName = WhatsAppInboundMessage::query()
@@ -96,7 +96,7 @@ class WhatsAppInboxController extends Controller
             ->latest('received_at')
             ->value('contact_name');
 
-        WhatsAppInboundMessage::query()->create([
+        $message = WhatsAppInboundMessage::query()->create([
             'meta_message_id' => $messageId,
             'phone_number_id' => (string) config('services.meta.whatsapp_phone_number_id'),
             'wa_id' => $to,
@@ -108,8 +108,33 @@ class WhatsAppInboxController extends Controller
             'status' => 'sent',
         ]);
 
+        if ($request->expectsJson()) {
+            return response()->json([
+                'message' => 'WhatsApp message sent.',
+                'sent' => [
+                    'id' => $message->id,
+                    'wa_id' => $message->wa_id,
+                    'contact_name' => $message->contact_name,
+                    'message_type' => $message->message_type,
+                    'message_body' => $message->message_body,
+                    'direction' => $message->direction,
+                    'status' => $message->status,
+                    'received_at' => $message->received_at->toIso8601String(),
+                ],
+            ], 201);
+        }
+
         return redirect()->route('reports.integrations.whatsapp.inbox', ['contact' => $to])
             ->with('success', 'WhatsApp message sent.');
+    }
+
+    private function sendFailure(Request $request, string $message, int $status): JsonResponse|RedirectResponse
+    {
+        if ($request->expectsJson()) {
+            return response()->json(['message' => $message], $status);
+        }
+
+        return back()->withInput()->withErrors(['body' => $message]);
     }
 
     /**

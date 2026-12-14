@@ -40,7 +40,16 @@ class WhatsAppCloudApi
         if (! $response->successful()) {
             $error = $response->json('error.message');
             $code = $response->json('error.code');
-            $prefix = is_numeric($code) ? 'Meta API error (#'.(int) $code.'): ' : 'WhatsApp send failed: ';
+            if ((int) $code === 133010) {
+                throw new RuntimeException('Meta error #133010: This phone number is not registered on the WhatsApp Business Platform. Complete Cloud API phone-number registration before sending.');
+            }
+
+            $codeLabel = is_numeric($code) && (! is_string($error) || ! str_contains($error, '(#'.(int) $code.')'))
+                ? ' (#'.(int) $code.')'
+                : '';
+            $prefix = is_string($error) && $error !== ''
+                ? 'Meta API error'.$codeLabel.': '
+                : 'WhatsApp send failed: ';
 
             throw new RuntimeException(is_string($error) && $error !== ''
                 ? $prefix.mb_substr($error, 0, 500)

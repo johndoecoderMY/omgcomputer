@@ -528,11 +528,12 @@ class IntegrationTestPagesTest extends TestCase
             ->assertSee('Type a message')
             ->assertSee('Send message');
 
-        $this->actingAs($admin)->post(route('reports.integrations.whatsapp.inbox.send'), [
+        $this->actingAs($admin)->postJson(route('reports.integrations.whatsapp.inbox.send'), [
             'to' => '+60123456789',
             'body' => 'Thanks for contacting us.',
-        ])->assertRedirect(route('reports.integrations.whatsapp.inbox', ['contact' => '60123456789']))
-            ->assertSessionHas('success', 'WhatsApp message sent.');
+        ])->assertCreated()
+            ->assertJsonPath('message', 'WhatsApp message sent.')
+            ->assertJsonPath('sent.wa_id', '60123456789');
 
         Http::assertSent(fn (ClientRequest $request): bool => $request->method() === 'POST'
             && $request->url() === 'https://graph.facebook.com/v25.0/phone-id-123/messages'
@@ -588,6 +589,29 @@ class IntegrationTestPagesTest extends TestCase
             ->assertJsonPath('messages.0.status', 'delivered');
     }
 
+    public function test_non_ajax_whatsapp_send_keeps_its_redirect_behavior(): void
+    {
+        $admin = User::factory()->create();
+        Role::findOrCreate('admin', 'web');
+        $admin->assignRole('admin');
+        config([
+            'services.meta.access_token' => 'private-whatsapp-token',
+            'services.meta.whatsapp_phone_number_id' => 'phone-id-123',
+            'services.meta.graph_api_version' => 'v25.0',
+        ]);
+        Http::fake([
+            'https://graph.facebook.com/v25.0/phone-id-123/messages' => Http::response([
+                'messages' => [['id' => 'wamid.outbound-form-message']],
+            ], 200),
+        ]);
+
+        $this->actingAs($admin)->post(route('reports.integrations.whatsapp.inbox.send'), [
+            'to' => '+60123456789',
+            'body' => 'Reply from the standard form.',
+        ])->assertRedirect(route('reports.integrations.whatsapp.inbox', ['contact' => '60123456789']))
+            ->assertSessionHas('success', 'WhatsApp message sent.');
+    }
+
     public function test_whatsapp_send_failure_is_reported_without_storing_a_successful_message(): void
     {
         $admin = User::factory()->create();
@@ -605,11 +629,36 @@ class IntegrationTestPagesTest extends TestCase
         ]);
 
         $this->actingAs($admin)->get(route('reports.integrations.whatsapp.inbox'));
-        $this->actingAs($admin)->post(route('reports.integrations.whatsapp.inbox.send'), [
+        $this->actingAs($admin)->postJson(route('reports.integrations.whatsapp.inbox.send'), [
             'to' => '60123456789',
             'body' => 'Hello there.',
-        ])->assertRedirect(route('reports.integrations.whatsapp.inbox'))
-            ->assertSessionHasErrors(['body' => 'Meta API error (#131030): Recipient is not allowed in this test account.']);
+        ])->assertUnprocessable()
+            ->assertJsonPath('message', 'Meta API error (#131030): Recipient is not allowed in this test account.');
+
+        $this->assertDatabaseCount('whatsapp_inbound_messages', 0);
+    }
+
+    public function test_unregistered_whatsapp_phone_error_includes_cloud_api_registration_guidance(): void
+    {
+        $admin = User::factory()->create();
+        Role::findOrCreate('admin', 'web');
+        $admin->assignRole('admin');
+        config([
+            'services.meta.access_token' => 'private-whatsapp-token',
+            'services.meta.whatsapp_phone_number_id' => 'phone-id-123',
+            'services.meta.graph_api_version' => 'v25.0',
+        ]);
+        Http::fake([
+            'https://graph.facebook.com/v25.0/phone-id-123/messages' => Http::response([
+                'error' => ['message' => '(#133010) Account not registered', 'code' => 133010],
+            ], 400),
+        ]);
+
+        $this->actingAs($admin)->postJson(route('reports.integrations.whatsapp.inbox.send'), [
+            'to' => '60123456789',
+            'body' => 'Hello there.',
+        ])->assertUnprocessable()
+            ->assertJsonPath('message', 'Meta error #133010: This phone number is not registered on the WhatsApp Business Platform. Complete Cloud API phone-number registration before sending.');
 
         $this->assertDatabaseCount('whatsapp_inbound_messages', 0);
     }
