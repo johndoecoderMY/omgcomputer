@@ -14,10 +14,42 @@ use RuntimeException;
 
 class WhatsAppInboxController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
+        $messages = $this->latestMessages();
+        $conversations = $messages->groupBy('wa_id')->map(function (Collection $thread): array {
+            /** @var WhatsAppInboundMessage $latest */
+            $latest = $thread->first();
+            $contact = $thread->first(fn (WhatsAppInboundMessage $message): bool => filled($message->contact_name));
+
+            return [
+                'wa_id' => $latest->wa_id,
+                'contact_name' => $contact?->contact_name,
+                'last_message' => $latest->message_body ?: '['.ucfirst($latest->message_type).' message]',
+                'last_direction' => $latest->direction,
+                'last_status' => $latest->status,
+                'last_received_at' => $latest->received_at,
+            ];
+        });
+        $conversationByWaId = $conversations->keyBy('wa_id');
+        $composeMode = $request->boolean('compose');
+        $requestedContact = $request->query('contact');
+        $selectedWaId = '';
+        if (! $composeMode) {
+            $selectedWaId = is_string($requestedContact) && $conversationByWaId->has($requestedContact)
+                ? $requestedContact
+                : (string) ($conversations->first()['wa_id'] ?? '');
+        }
+
         return view('reports.integrations.whatsapp-inbox', [
-            'messages' => $this->latestMessages(),
+            'conversations' => $conversations,
+            'messages' => $selectedWaId === ''
+                ? collect()
+                : $messages->where('wa_id', $selectedWaId)->sortBy('received_at')->values(),
+            'selectedWaId' => $selectedWaId,
+            'selectedConversation' => $conversationByWaId->get($selectedWaId),
+            'composeMode' => $composeMode || $selectedWaId === '',
+            'recipientValue' => $request->old('to', $selectedWaId ?: (is_string($requestedContact) ? $requestedContact : '')),
         ]);
     }
 
@@ -76,7 +108,7 @@ class WhatsAppInboxController extends Controller
             'status' => 'sent',
         ]);
 
-        return redirect()->route('reports.integrations.whatsapp.inbox')
+        return redirect()->route('reports.integrations.whatsapp.inbox', ['contact' => $to])
             ->with('success', 'WhatsApp message sent.');
     }
 

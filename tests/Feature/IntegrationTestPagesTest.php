@@ -490,10 +490,11 @@ class IntegrationTestPagesTest extends TestCase
         $this->actingAs($admin)->get(route('reports.integrations.whatsapp.inbox'))
             ->assertOk()
             ->assertSee('WhatsApp Inbox')
+            ->assertSee('Chats')
             ->assertSee('Inbox Customer')
             ->assertSee('Are you open today?')
-            ->assertSee('Reply in inbox')
-            ->assertSee('Suggest a reply')
+            ->assertSee('Type a message')
+            ->assertSee('Choose a suggested reply')
             ->assertSee('Open WhatsApp draft')
             ->assertSee('60123456789');
 
@@ -523,13 +524,14 @@ class IntegrationTestPagesTest extends TestCase
 
         $this->actingAs($admin)->get(route('reports.integrations.whatsapp.inbox'))
             ->assertOk()
-            ->assertSee('Send a WhatsApp message')
-            ->assertSee('Send via WhatsApp');
+            ->assertSee('Chats')
+            ->assertSee('Type a message')
+            ->assertSee('Send message');
 
         $this->actingAs($admin)->post(route('reports.integrations.whatsapp.inbox.send'), [
             'to' => '+60123456789',
             'body' => 'Thanks for contacting us.',
-        ])->assertRedirect(route('reports.integrations.whatsapp.inbox'))
+        ])->assertRedirect(route('reports.integrations.whatsapp.inbox', ['contact' => '60123456789']))
             ->assertSessionHas('success', 'WhatsApp message sent.');
 
         Http::assertSent(fn (ClientRequest $request): bool => $request->method() === 'POST'
@@ -575,7 +577,7 @@ class IntegrationTestPagesTest extends TestCase
 
         $this->actingAs($admin)->get(route('reports.integrations.whatsapp.inbox'))
             ->assertOk()
-            ->assertSee('You to 60123456789')
+            ->assertSee('60123456789')
             ->assertSee('Thanks for contacting us.')
             ->assertSee('Delivered');
 
