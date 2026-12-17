@@ -43,8 +43,12 @@ class MetaContentTest extends TestCase
         $this->actingAs($admin)
             ->get(route('meta-content.create'))
             ->assertOk()
-            ->assertSee('TikTok (planning only)')
+            ->assertSee('Facebook')
+            ->assertSee('Instagram')
+            ->assertSee('TikTok')
             ->assertSee('name="platforms[]" multiple', false)
+            ->assertSee('meta-scene-plan-field', false)
+            ->assertSee('name="scene_plan"', false)
             ->assertSee('1080 × 1350 px')
             ->assertSee('1080 × 1920 px')
             ->assertSee('tiktok-planning-notice', false)
@@ -119,17 +123,22 @@ class MetaContentTest extends TestCase
             'platforms' => ['facebook', 'instagram', 'tiktok'],
             'media_type' => 'reel',
             'caption' => 'Shared cross-platform video',
+            'scene_plan' => 'Open with a close-up, then show the finished build.',
             'media' => UploadedFile::fake()->create('cross-platform.mp4', 100, 'video/mp4'),
             'scheduled_at' => $scheduledAt,
         ])->assertRedirect(route('meta-content.index'))
             ->assertSessionHas('success', 'Content scheduled for the selected platforms. TikTok content will not auto-publish until TikTok publishing is connected.');
 
         $posts = MetaContentPost::query()->orderBy('platform')->get();
+        $this->get(route('meta-content.index'))
+            ->assertOk()
+            ->assertSee('Scene plan: Open with a close-up, then show the finished build.');
         $this->assertSame(['facebook', 'instagram', 'tiktok'], $posts->pluck('platform')->all());
         $this->assertSame(['scheduled'], $posts->pluck('status')->unique()->all());
         $this->assertCount(3, $posts->pluck('media_path')->unique());
         foreach ($posts as $post) {
             $this->assertSame('Shared cross-platform video', $post->caption);
+            $this->assertSame('Open with a close-up, then show the finished build.', $post->scene_plan);
             $this->assertTrue(Storage::disk('public')->exists($post->media_path));
         }
     }
@@ -181,6 +190,25 @@ class MetaContentTest extends TestCase
             'media_type' => 'text',
             'caption' => 'Duplicate platform',
         ])->assertSessionHasErrors('platforms.1');
+    }
+
+    public function test_text_only_content_is_restricted_to_facebook(): void
+    {
+        $this->actingAs($this->staffUser());
+
+        foreach ([['instagram'], ['tiktok'], ['facebook', 'instagram']] as $platforms) {
+            $this->from(route('meta-content.create'))->post(route('meta-content.store'), [
+                'platforms' => $platforms,
+                'media_type' => 'text',
+                'caption' => 'Text-only post',
+            ])->assertSessionHasErrors('media_type');
+        }
+
+        $this->post(route('meta-content.store'), [
+            'platform' => 'facebook',
+            'media_type' => 'text',
+            'caption' => 'Facebook text-only post',
+        ])->assertRedirect(route('meta-content.index'));
     }
 
     public function test_facebook_text_can_publish_and_meta_errors_are_saved_for_retry(): void
@@ -341,8 +369,9 @@ class MetaContentTest extends TestCase
 
         $this->post(route('meta-content.store'), [
             'platform' => 'tiktok',
-            'media_type' => 'text',
+            'media_type' => 'reel',
             'caption' => 'TikTok content idea',
+            'media' => UploadedFile::fake()->create('tiktok.mp4', 100, 'video/mp4'),
             'publish_now' => '1',
         ])->assertSessionHasErrors('publish_now');
 
@@ -373,6 +402,7 @@ class MetaContentTest extends TestCase
             'platform' => 'facebook',
             'media_type' => 'reel',
             'caption' => 'Facebook reel',
+            'scene_plan' => 'Show the repair before and after.',
             'media' => UploadedFile::fake()->create('reel.mp4', 100, 'video/mp4'),
             'publish_now' => '1',
         ])->assertRedirect(route('meta-content.index'));
@@ -380,6 +410,7 @@ class MetaContentTest extends TestCase
         $post = MetaContentPost::query()->firstOrFail();
         $this->assertSame('published', $post->status, (string) $post->error_message);
         $this->assertSame('reel-123', $post->meta_post_id);
+        $this->assertSame('Show the repair before and after.', $post->scene_plan);
         Http::assertSent(fn (ClientRequest $request): bool => str_contains($request->url(), 'rupload.facebook.com'));
     }
 

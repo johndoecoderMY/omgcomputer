@@ -55,7 +55,10 @@
                     @forelse ($posts as $post)
                         <tr>
                             <td>
-                                <div class="fw-semibold">{{ \Illuminate\Support\Str::limit($post->caption ?: 'Media post', 110) }}</div>
+                                <div class="fw-semibold">{{ \Illuminate\Support\Str::limit($post->caption ?: $post->scene_plan ?: 'Media post', 110) }}</div>
+                                @if ($post->caption && $post->scene_plan)
+                                    <div class="small text-body-secondary">{{ \Illuminate\Support\Str::limit('Scene plan: '.$post->scene_plan, 110) }}</div>
+                                @endif
                                 @if ($post->error_message)
                                     <div class="small text-danger">{{ $post->error_message }}</div>
                                 @endif

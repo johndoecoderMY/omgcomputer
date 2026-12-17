@@ -13,20 +13,20 @@
             <label class="form-label" for="meta-platform">{{ $post ? 'Platform' : 'Platforms' }}</label>
             @if ($post)
                 <select class="form-select" id="meta-platform" name="platform" required>
-                    <option value="facebook" @selected(old('platform', $post->platform) === 'facebook')>Facebook Page</option>
-                    <option value="instagram" @selected(old('platform', $post->platform) === 'instagram')>Instagram professional account</option>
-                    <option value="tiktok" @selected(old('platform', $post->platform) === 'tiktok')>TikTok (planning only)</option>
+                    <option value="facebook" @selected(old('platform', $post->platform) === 'facebook')>Facebook</option>
+                    <option value="instagram" @selected(old('platform', $post->platform) === 'instagram')>Instagram</option>
+                    <option value="tiktok" @selected(old('platform', $post->platform) === 'tiktok')>TikTok</option>
                 </select>
             @else
                 @php($selectedPlatforms = old('platforms', ['facebook']))
                 @php($selectedPlatforms = is_array($selectedPlatforms) ? $selectedPlatforms : [])
                 <select class="form-select js-platform-search" id="meta-platform" name="platforms[]" multiple required
                     data-placeholder="Search and select one or more platforms">
-                    <option value="facebook" @selected(in_array('facebook', $selectedPlatforms, true))>Facebook Page</option>
-                    <option value="instagram" @selected(in_array('instagram', $selectedPlatforms, true))>Instagram professional account</option>
-                    <option value="tiktok" @selected(in_array('tiktok', $selectedPlatforms, true))>TikTok (planning only)</option>
+                    <option value="facebook" @selected(in_array('facebook', $selectedPlatforms, true))>Facebook</option>
+                    <option value="instagram" @selected(in_array('instagram', $selectedPlatforms, true))>Instagram</option>
+                    <option value="tiktok" @selected(in_array('tiktok', $selectedPlatforms, true))>TikTok</option>
                 </select>
-                <div class="form-text">The same caption and media will be saved as a separate post for each selected platform.</div>
+                <div class="form-text">The same caption, scene plan, and media will be saved as a separate post for each selected platform.</div>
             @endif
             @error('platforms')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
             @error('platforms.*')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
@@ -43,8 +43,15 @@
         <div class="col-12">
             <label class="form-label" for="meta-caption">Caption or post text</label>
             <textarea class="form-control" id="meta-caption" name="caption" rows="5" maxlength="63206">{{ old('caption', $post?->caption) }}</textarea>
-            <div class="form-text">Facebook Page text supports up to 63,206 characters; Instagram captions are limited to 2,200.</div>
+            <div class="form-text">Text-only posts are available for Facebook only. Facebook Page text supports up to 63,206 characters; Instagram captions are limited to 2,200.</div>
             @error('caption')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
+        </div>
+        <div class="col-12 d-none" id="meta-scene-plan-field">
+            <label class="form-label" for="meta-scene-plan">Reel scene plan</label>
+            <textarea class="form-control" id="meta-scene-plan" name="scene_plan" rows="5" maxlength="10000"
+                placeholder="Plan each scene, shot, on-screen text, or voice-over.">{{ old('scene_plan', $post?->scene_plan) }}</textarea>
+            <div class="form-text">Internal planning notes for the Reel, separate from the caption. They are saved with the content plan and are not published.</div>
+            @error('scene_plan')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
         </div>
         <div class="col-12">
             <label class="form-label" for="meta-media">Image or video</label>
@@ -97,16 +104,17 @@
         const mediaRecommendations = document.getElementById('meta-media-recommendations');
         const imageRecommendation = document.querySelector('[data-image-recommendation]');
         const videoRecommendation = document.querySelector('[data-video-recommendation]');
+        const scenePlanField = document.getElementById('meta-scene-plan-field');
         const selectedPlatforms = () => platform.multiple
             ? Array.from(platform.selectedOptions, (option) => option.value)
             : [platform.value];
         const updateFormats = () => {
             const platforms = selectedPlatforms();
-            const hasInstagram = platforms.includes('instagram');
+            const hasNonFacebookPlatform = platforms.some((selectedPlatform) => selectedPlatform !== 'facebook');
             const hasTikTok = platforms.includes('tiktok');
             const textOption = format.querySelector('option[value="text"]');
-            textOption.disabled = hasInstagram;
-            if (hasInstagram && format.value === 'text') {
+            textOption.disabled = hasNonFacebookPlatform;
+            if (hasNonFacebookPlatform && format.value === 'text') {
                 format.value = 'image';
             }
             if (publishNow) {
@@ -116,6 +124,7 @@
             mediaRecommendations.classList.toggle('d-none', format.value === 'text');
             imageRecommendation.classList.toggle('d-none', format.value === 'reel');
             videoRecommendation.classList.toggle('d-none', format.value !== 'reel');
+            scenePlanField.classList.toggle('d-none', format.value !== 'reel');
         };
         window.jQuery(platform).on('change', updateFormats);
         format.addEventListener('change', updateFormats);

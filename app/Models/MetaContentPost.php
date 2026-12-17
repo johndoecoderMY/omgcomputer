@@ -12,6 +12,7 @@ class MetaContentPost extends Model
         'platform',
         'media_type',
         'caption',
+        'scene_plan',
         'media_path',
         'status',
         'scheduled_at',

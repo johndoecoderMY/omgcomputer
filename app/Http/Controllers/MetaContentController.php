@@ -55,6 +55,7 @@ class MetaContentController extends Controller
                 'platform' => $platform,
                 'media_type' => $data['media_type'],
                 'caption' => $data['caption'] ?? null,
+                'scene_plan' => $data['scene_plan'] ?? null,
                 'media_path' => $mediaPath,
                 'scheduled_at' => $data['scheduled_at'] ?? null,
                 'status' => isset($data['publish_now']) ? 'draft' : (isset($data['scheduled_at']) ? 'scheduled' : 'draft'),
@@ -109,6 +110,7 @@ class MetaContentController extends Controller
             'platform' => $data['platform'],
             'media_type' => $data['media_type'],
             'caption' => $data['caption'] ?? null,
+            'scene_plan' => $data['scene_plan'] ?? null,
             'media_path' => $mediaPath,
             'scheduled_at' => $data['scheduled_at'] ?? null,
             'status' => isset($data['scheduled_at']) ? 'scheduled' : 'draft',
@@ -222,6 +224,7 @@ class MetaContentController extends Controller
                 ]),
             'media_type' => ['required', Rule::in(['text', 'image', 'reel'])],
             'caption' => ['nullable', 'string', 'max:63206'],
+            'scene_plan' => ['nullable', 'string', 'max:10000'],
             'media' => ['nullable', 'file', 'mimetypes:image/jpeg,image/png,image/webp,video/mp4', 'max:102400'],
             'scheduled_at' => ['nullable', 'date', 'after:now'],
             'publish_now' => ['sometimes', 'accepted'],
@@ -234,8 +237,8 @@ class MetaContentController extends Controller
             : null;
         $mediaMime = isset($data['media']) ? $data['media']->getMimeType() : $existingMime;
         $hasExistingMedia = $existingMediaExists && ! isset($data['media']);
-        if (in_array('instagram', $platforms, true) && $data['media_type'] === 'text') {
-            throw ValidationException::withMessages(['media_type' => 'Instagram posts require an image or reel.']);
+        if ($data['media_type'] === 'text' && array_diff($platforms, ['facebook']) !== []) {
+            throw ValidationException::withMessages(['media_type' => 'Text-only posts are available for Facebook only.']);
         }
         if (in_array('instagram', $platforms, true) && mb_strlen($data['caption'] ?? '') > 2200) {
             throw ValidationException::withMessages(['caption' => 'Instagram captions cannot exceed 2,200 characters.']);
