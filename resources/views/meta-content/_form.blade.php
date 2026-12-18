@@ -59,7 +59,7 @@
         <div class="col-12">
             <label class="form-label" for="meta-media">Image or video</label>
             <x-image-upload-input id="meta-media" name="media" :multiple="false" :required="false" accept="image/jpeg,image/png,image/webp,video/mp4" camera-label="Take photo for image posts" camera-media-type-id="meta-media-type" camera-media-type-value="image" />
-            <div class="form-text">Choose a file for images or MP4 reels. Use the camera for image posts. Images: JPEG, PNG, or WebP (Instagram requires JPEG). Maximum upload size: 100 MB.</div>
+            <div class="form-text">Choose an image, or an MP4 for a Reel. You can save a Reel draft and scene plan without a video; attach the video before scheduling or publishing. Use the camera for image posts. Images: JPEG, PNG, or WebP (Instagram requires JPEG). Maximum upload size: 100 MB.</div>
             <div id="meta-video-duration-guidance" @class(['form-text', 'd-none' => old('media_type', $post?->media_type ?? 'text') !== 'reel']) aria-live="polite">
                 Reels must be 3–90 seconds for Facebook and 3 seconds–15 minutes for Instagram. TikTok videos can be up to 10 minutes, though creator accounts may have shorter limits. Duration is checked automatically; FFprobe is required on the server.
             </div>

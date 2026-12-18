@@ -157,6 +157,14 @@ class MetaContentController extends Controller
                     'message' => 'TikTok publishing is not connected yet. This content remains in your planner.',
                 ]);
         }
+        if ($metaContentPost->media_type === 'reel'
+            && (! $metaContentPost->media_path || ! Storage::disk('public')->exists($metaContentPost->media_path))) {
+            return redirect()->route('meta-content.index')
+                ->with('meta_result', [
+                    'success' => false,
+                    'message' => 'Upload an MP4 video before publishing this Reel. Edit the draft to attach a video.',
+                ]);
+        }
 
         return $this->publishPost($metaContentPost, $publisher);
     }
@@ -289,8 +297,13 @@ class MetaContentController extends Controller
                 'caption' => "Captions for {$platformNames} cannot exceed ".number_format($captionLimit).' characters.',
             ]);
         }
-        if ($data['media_type'] === 'reel' && (! isset($data['media']) && ! $hasExistingMedia)) {
-            throw ValidationException::withMessages(['media' => 'Reels require an MP4 video upload.']);
+        if ($data['media_type'] === 'reel'
+            && ! isset($data['media'])
+            && ! $hasExistingMedia
+            && (isset($data['scheduled_at']) || isset($data['publish_now']))) {
+            throw ValidationException::withMessages([
+                'media' => 'Upload an MP4 video before scheduling or publishing this Reel. You can save it as a draft without a video.',
+            ]);
         }
         if ($data['media_type'] === 'image' && (! isset($data['media']) && ! $hasExistingMedia)) {
             throw ValidationException::withMessages(['media' => 'Upload an image for this post.']);
@@ -333,7 +346,7 @@ class MetaContentController extends Controller
                 fn (string $platform): int => self::MIN_REEL_DURATION_LIMITS[$platform],
                 $platforms,
             ));
-            if ($mediaDurationSeconds < $minDurationSeconds) {
+            if ($mediaDurationSeconds !== null && $mediaDurationSeconds < $minDurationSeconds) {
                 $minimumPlatforms = array_filter(
                     $platforms,
                     fn (string $platform): bool => self::MIN_REEL_DURATION_LIMITS[$platform] === $minDurationSeconds
@@ -350,7 +363,7 @@ class MetaContentController extends Controller
                 fn (string $platform): int => self::REEL_DURATION_LIMITS[$platform],
                 $platforms,
             ));
-            if ($mediaDurationSeconds > $maxDurationSeconds) {
+            if ($mediaDurationSeconds !== null && $mediaDurationSeconds > $maxDurationSeconds) {
                 $limitingPlatforms = array_filter(
                     $platforms,
                     fn (string $platform): bool => self::REEL_DURATION_LIMITS[$platform] === $maxDurationSeconds,
