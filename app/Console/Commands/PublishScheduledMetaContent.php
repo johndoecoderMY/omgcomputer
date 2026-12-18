@@ -20,6 +20,10 @@ class PublishScheduledMetaContent extends Command
             ->whereIn('platform', ['facebook', 'instagram'])
             ->whereNotNull('scheduled_at')
             ->where('scheduled_at', '<=', now())
+            ->where(function ($query): void {
+                $query->where('media_type', '!=', 'reel')
+                    ->orWhereNotNull('media_path');
+            })
             ->orderBy('scheduled_at')
             ->chunkById(50, function ($posts) use ($publisher): void {
                 foreach ($posts as $post) {

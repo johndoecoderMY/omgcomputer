@@ -59,11 +59,12 @@
         <div class="col-12">
             <label class="form-label" for="meta-media">Image or video</label>
             <x-image-upload-input id="meta-media" name="media" :multiple="false" :required="false" accept="image/jpeg,image/png,image/webp,video/mp4" camera-label="Take photo for image posts" camera-media-type-id="meta-media-type" camera-media-type-value="image" />
-            <div class="form-text">Choose an image, or an MP4 for a Reel. You can save a Reel draft and scene plan without a video; attach the video before scheduling or publishing. Use the camera for image posts. Images: JPEG, PNG, or WebP (Instagram requires JPEG). Maximum upload size: 100 MB.</div>
+            <div class="form-text">Choose an image, or an MP4 for a Reel. You can save or schedule a Reel plan without a video; it will stay in the planner until you attach the video. Attach an MP4 before publishing. Use the camera for image posts. Images: JPEG, PNG, or WebP (Instagram requires JPEG). Maximum upload size: 100 MB.</div>
             <div id="meta-video-duration-guidance" @class(['form-text', 'd-none' => old('media_type', $post?->media_type ?? 'text') !== 'reel']) aria-live="polite">
                 Reels must be 3–90 seconds for Facebook and 3 seconds–15 minutes for Instagram. TikTok videos can be up to 10 minutes, though creator accounts may have shorter limits. Duration is checked automatically; FFprobe is required on the server.
             </div>
-            <span class="d-none" id="meta-existing-video-duration" data-duration="{{ $post?->media_duration_seconds }}"></span>
+            <span class="d-none" id="meta-existing-video-duration" data-duration="{{ $post?->media_duration_seconds }}"
+                data-has-media="{{ $post?->media_path ? '1' : '0' }}"></span>
             <div class="alert alert-light border mt-2 mb-0" id="meta-media-recommendations" role="note">
                 <strong>Recommended dimensions:</strong>
                 <span data-image-recommendation>Feed images: 1080 × 1350 px (4:5 portrait) or 1080 × 1080 px (1:1 square). Instagram image posts require JPEG.</span>
@@ -118,6 +119,7 @@
         const videoDurationGuidance = document.getElementById('meta-video-duration-guidance');
         const existingDurationValue = document.getElementById('meta-existing-video-duration').dataset.duration;
         const existingDuration = existingDurationValue === '' ? null : Number(existingDurationValue);
+        const hasExistingMedia = document.getElementById('meta-existing-video-duration').dataset.hasMedia === '1';
         const captionLimits = { facebook: 63206, instagram: 2200, tiktok: 2200 };
         const reelDurationLimits = { facebook: 90, instagram: 900, tiktok: 600 };
         const reelMinimumDurationLimits = { facebook: 3, instagram: 3, tiktok: 0 };
@@ -173,6 +175,13 @@
             videoDurationGuidance.classList.toggle('text-danger', Boolean(validationMessage));
             mediaInput.setCustomValidity(format.value === 'reel' ? validationMessage : '');
         };
+        const updatePublishButton = () => {
+            if (publishNow) {
+                const hasReelMedia = hasExistingMedia || Boolean(mediaInput.files?.length);
+                publishNow.classList.toggle('d-none', selectedPlatforms().includes('tiktok')
+                    || (format.value === 'reel' && !hasReelMedia));
+            }
+        };
         const inspectSelectedVideo = (file) => {
             if (videoObjectUrl) {
                 URL.revokeObjectURL(videoObjectUrl);
@@ -213,9 +222,7 @@
             if (hasNonFacebookPlatform && format.value === 'text') {
                 format.value = 'image';
             }
-            if (publishNow) {
-                publishNow.classList.toggle('d-none', hasTikTok);
-            }
+            updatePublishButton();
             tiktokNotice.classList.toggle('d-none', !hasTikTok);
             mediaRecommendations.classList.toggle('d-none', format.value === 'text');
             imageRecommendation.classList.toggle('d-none', format.value === 'reel');
@@ -241,6 +248,7 @@
             } else {
                 updateVideoDurationGuidance();
             }
+            updatePublishButton();
         });
         updateFormats();
     })();

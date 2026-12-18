@@ -297,12 +297,10 @@ class MetaContentController extends Controller
                 'caption' => "Captions for {$platformNames} cannot exceed ".number_format($captionLimit).' characters.',
             ]);
         }
-        if ($data['media_type'] === 'reel'
-            && ! isset($data['media'])
-            && ! $hasExistingMedia
-            && (isset($data['scheduled_at']) || isset($data['publish_now']))) {
+        if ($data['media_type'] === 'reel' && ! isset($data['media']) && ! $hasExistingMedia
+            && isset($data['publish_now'])) {
             throw ValidationException::withMessages([
-                'media' => 'Upload an MP4 video before scheduling or publishing this Reel. You can save it as a draft without a video.',
+                'media' => 'Attach an MP4 video before publishing this Reel. You can save or schedule the scene plan without a video.',
             ]);
         }
         if ($data['media_type'] === 'image' && (! isset($data['media']) && ! $hasExistingMedia)) {

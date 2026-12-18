@@ -60,7 +60,7 @@ class MetaContentTest extends TestCase
             ->assertSee('Platform limits are characters, not words: Facebook 63,206; Instagram 2,200; TikTok 2,200 UTF-16 characters.')
             ->assertSee('id="meta-video-duration-guidance"', false)
             ->assertSee('Take photo for image posts')
-            ->assertSee('You can save a Reel draft and scene plan without a video; attach the video before scheduling or publishing.')
+            ->assertSee('You can save or schedule a Reel plan without a video')
             ->assertSee('capture', false);
     }
 
@@ -252,7 +252,7 @@ class MetaContentTest extends TestCase
         }
     }
 
-    public function test_reel_scene_plan_can_be_saved_without_video_but_cannot_be_scheduled_or_published(): void
+    public function test_reel_scene_plan_can_be_saved_or_scheduled_without_video(): void
     {
         $this->actingAs($this->staffUser());
 
@@ -269,17 +269,40 @@ class MetaContentTest extends TestCase
         $this->assertNull($post->media_duration_seconds);
         $this->assertSame('Open with the product close-up.', $post->scene_plan);
 
+        $this->from(route('meta-content.create'))->post(route('meta-content.store'), [
+            'platform' => 'facebook',
+            'media_type' => 'reel',
+            'scene_plan' => 'A Reel to publish later.',
+            'publish_now' => '1',
+        ])->assertSessionHasErrors('media');
+        $this->assertDatabaseCount('meta_content_posts', 1);
+
         $this->post(route('meta-content.publish', $post))
             ->assertRedirect(route('meta-content.index'))
             ->assertSessionHas('meta_result.message', 'Upload an MP4 video before publishing this Reel. Edit the draft to attach a video.');
         $this->assertSame('draft', $post->fresh()->status);
 
-        $this->from(route('meta-content.create'))->post(route('meta-content.store'), [
+        $this->post(route('meta-content.store'), [
             'platform' => 'facebook',
             'media_type' => 'reel',
             'scene_plan' => 'A scheduled Reel needs video.',
             'scheduled_at' => now()->addDay()->format('Y-m-d H:i:s'),
-        ])->assertSessionHasErrors('media');
+        ])->assertRedirect(route('meta-content.index'));
+
+        $scheduled = MetaContentPost::query()->where('status', 'scheduled')->firstOrFail();
+        $this->assertSame('reel', $scheduled->media_type);
+        $this->assertNull($scheduled->media_path);
+        $this->get(route('meta-content.index'))
+            ->assertOk()
+            ->assertSee('video needed to publish');
+
+        $scheduled->update(['scheduled_at' => now()->subMinute()]);
+        Http::fake();
+        $this->artisan('meta-content:publish-scheduled')->assertSuccessful();
+
+        $this->assertSame('scheduled', $scheduled->fresh()->status);
+        $this->assertNull($scheduled->fresh()->error_message);
+        Http::assertNothingSent();
     }
 
     public function test_scene_plan_is_shown_when_editing_a_reel_and_hidden_for_other_formats(): void

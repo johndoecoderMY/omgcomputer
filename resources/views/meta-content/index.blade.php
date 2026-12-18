@@ -74,6 +74,8 @@
                             <td>
                                 @if ($post->platform === 'tiktok' && $post->scheduled_at)
                                     Planned for {{ $post->scheduled_at->format('M j, Y g:i A') }}
+                                @elseif ($post->media_type === 'reel' && ! $post->media_path && $post->scheduled_at)
+                                    Planned for {{ $post->scheduled_at->format('M j, Y g:i A') }} · video needed to publish
                                 @else
                                     {{ $post->published_at?->format('M j, Y g:i A') ?? $post->scheduled_at?->format('M j, Y g:i A') ?? '—' }}
                                 @endif
@@ -82,7 +84,8 @@
                             <td class="text-nowrap">
                                 @if ($post->platform === 'tiktok' && in_array($post->status, ['draft', 'scheduled', 'failed'], true))
                                     <span class="small text-body-secondary">TikTok publishing is not connected</span>
-                                @elseif (in_array($post->status, ['draft', 'failed'], true))
+                                @elseif (in_array($post->status, ['draft', 'failed'], true)
+                                    && ! ($post->media_type === 'reel' && ! $post->media_path))
                                     <form class="d-inline" method="POST" action="{{ route('meta-content.publish', $post) }}">
                                         @csrf
                                         <button class="btn btn-sm btn-outline-primary" type="submit">Publish now</button>
