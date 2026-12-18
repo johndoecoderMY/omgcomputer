@@ -343,7 +343,7 @@ Route::middleware(['auth', 'password.changed', 'verified', 'workspace.access'])-
     });
     Route::prefix('admin/maintenance')->name('admin.maintenance.')->controller(AdminMaintenanceController::class)->group(function (): void {
         Route::get('/', 'index')->name('index');
-        Route::post('/migrate', 'migrate')->middleware('throttle:10,1')->name('migrate');
+        Route::post('/migrate', 'migrate')->middleware('throttle:admin-maintenance-migrate')->name('migrate');
         Route::post('/seed', 'seedSelected')->middleware('throttle:5,1')->name('seed');
         Route::post('/migrate/fresh-seed', 'freshSeed')->middleware('throttle:3,1')->name('migrate.fresh-seed');
         Route::post('/optimize-clear', 'optimizeClear')->middleware('throttle:10,1')->name('optimize-clear');

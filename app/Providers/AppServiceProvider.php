@@ -60,6 +60,8 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('repair-billing-code-send', fn (Request $request) => Limit::perMinute(5)->by($request->ip()));
         RateLimiter::for('repair-billing-code-verify', fn (Request $request) => Limit::perMinute(5)->by($request->ip()));
         RateLimiter::for('repair-tracking-lookup', fn (Request $request) => Limit::perMinute(5)->by($request->ip()));
+        RateLimiter::for('admin-maintenance-migrate', fn (Request $request) => Limit::perMinute(10)
+            ->by((string) ($request->user()?->getAuthIdentifier() ?? $request->ip())));
 
         if (Schema::hasTable('email_server_settings')) {
             app(MailSettingsService::class)->apply();

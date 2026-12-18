@@ -152,6 +152,34 @@ class AdminMaintenanceTest extends TestCase
             ->assertSessionHas('maintenance_output', 'Cached events cleared.');
     }
 
+    public function test_migration_rate_limit_is_separate_from_other_maintenance_actions(): void
+    {
+        Role::findOrCreate('admin', 'web');
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+
+        Artisan::shouldReceive('call')
+            ->times(10)
+            ->with('optimize:clear', [])
+            ->andReturn(0);
+        Artisan::shouldReceive('call')
+            ->once()
+            ->with('migrate', ['--force' => true])
+            ->andReturn(0);
+        Artisan::shouldReceive('output')->times(11)->andReturn('Command completed.');
+
+        $this->actingAs($admin);
+        for ($attempt = 0; $attempt < 10; $attempt++) {
+            $this->post(route('admin.maintenance.optimize-clear'))
+                ->assertRedirect(route('admin.maintenance.index'))
+                ->assertSessionHas('maintenance_success');
+        }
+
+        $this->post(route('admin.maintenance.migrate'))
+            ->assertRedirect(route('admin.maintenance.index'))
+            ->assertSessionHas('maintenance_success', 'Database migrations completed.');
+    }
+
     public function test_administrator_can_run_only_selected_seeders(): void
     {
         Role::findOrCreate('admin', 'web');
