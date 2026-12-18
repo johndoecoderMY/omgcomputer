@@ -14,6 +14,7 @@ class MetaContentPost extends Model
         'caption',
         'scene_plan',
         'media_path',
+        'media_duration_seconds',
         'status',
         'scheduled_at',
         'published_at',
@@ -26,6 +27,7 @@ class MetaContentPost extends Model
         return [
             'scheduled_at' => 'datetime',
             'published_at' => 'datetime',
+            'media_duration_seconds' => 'float',
         ];
     }
 

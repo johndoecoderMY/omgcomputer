@@ -42,21 +42,28 @@
         </div>
         <div class="col-12">
             <label class="form-label" for="meta-caption">Caption or post text</label>
-            <textarea class="form-control" id="meta-caption" name="caption" rows="5" maxlength="63206">{{ old('caption', $post?->caption) }}</textarea>
-            <div class="form-text">Text-only posts are available for Facebook only. Facebook Page text supports up to 63,206 characters; Instagram captions are limited to 2,200.</div>
+            <textarea class="form-control" id="meta-caption" name="caption" rows="5">{{ old('caption', $post?->caption) }}</textarea>
+            <div class="form-text" id="meta-caption-counter" aria-live="polite">
+                Platform limits are characters, not words: Facebook 63,206; Instagram 2,200; TikTok 2,200 UTF-16 characters.
+            </div>
+            <div class="form-text">Text-only posts are available for Facebook only.</div>
             @error('caption')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
         </div>
-        <div class="col-12 d-none" id="meta-scene-plan-field">
+        <div @class(['col-12', 'd-none' => old('media_type', $post?->media_type ?? 'text') !== 'reel']) id="meta-scene-plan-field">
             <label class="form-label" for="meta-scene-plan">Reel scene plan</label>
             <textarea class="form-control" id="meta-scene-plan" name="scene_plan" rows="5" maxlength="10000"
                 placeholder="Plan each scene, shot, on-screen text, or voice-over.">{{ old('scene_plan', $post?->scene_plan) }}</textarea>
-            <div class="form-text">Internal planning notes for the Reel, separate from the caption. They are saved with the content plan and are not published.</div>
+            <div class="form-text">Add shot-by-shot planning notes for Reels, separate from the caption. Leave blank for text or image posts. These notes are saved with the content plan and are not published.</div>
             @error('scene_plan')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
         </div>
         <div class="col-12">
             <label class="form-label" for="meta-media">Image or video</label>
             <x-image-upload-input id="meta-media" name="media" :multiple="false" :required="false" accept="image/jpeg,image/png,image/webp,video/mp4" camera-label="Take photo for image posts" camera-media-type-id="meta-media-type" camera-media-type-value="image" />
             <div class="form-text">Choose a file for images or MP4 reels. Use the camera for image posts. Images: JPEG, PNG, or WebP (Instagram requires JPEG). Maximum upload size: 100 MB.</div>
+            <div id="meta-video-duration-guidance" @class(['form-text', 'd-none' => old('media_type', $post?->media_type ?? 'text') !== 'reel']) aria-live="polite">
+                Reels must be 3–90 seconds for Facebook and 3 seconds–15 minutes for Instagram. TikTok videos can be up to 10 minutes, though creator accounts may have shorter limits. Duration is checked automatically; FFprobe is required on the server.
+            </div>
+            <span class="d-none" id="meta-existing-video-duration" data-duration="{{ $post?->media_duration_seconds }}"></span>
             <div class="alert alert-light border mt-2 mb-0" id="meta-media-recommendations" role="note">
                 <strong>Recommended dimensions:</strong>
                 <span data-image-recommendation>Feed images: 1080 × 1350 px (4:5 portrait) or 1080 × 1080 px (1:1 square). Instagram image posts require JPEG.</span>
@@ -105,9 +112,98 @@
         const imageRecommendation = document.querySelector('[data-image-recommendation]');
         const videoRecommendation = document.querySelector('[data-video-recommendation]');
         const scenePlanField = document.getElementById('meta-scene-plan-field');
-        const selectedPlatforms = () => platform.multiple
-            ? Array.from(platform.selectedOptions, (option) => option.value)
-            : [platform.value];
+        const caption = document.getElementById('meta-caption');
+        const captionCounter = document.getElementById('meta-caption-counter');
+        const mediaInput = document.getElementById('meta-media');
+        const videoDurationGuidance = document.getElementById('meta-video-duration-guidance');
+        const existingDurationValue = document.getElementById('meta-existing-video-duration').dataset.duration;
+        const existingDuration = existingDurationValue === '' ? null : Number(existingDurationValue);
+        const captionLimits = { facebook: 63206, instagram: 2200, tiktok: 2200 };
+        const reelDurationLimits = { facebook: 90, instagram: 900, tiktok: 600 };
+        const reelMinimumDurationLimits = { facebook: 3, instagram: 3, tiktok: 0 };
+        const platformNames = { facebook: 'Facebook', instagram: 'Instagram', tiktok: 'TikTok' };
+        let selectedVideoDuration = Number.isFinite(existingDuration) ? existingDuration : null;
+        let videoObjectUrl = null;
+        const selectedPlatforms = () => {
+            const platforms = platform.multiple
+                ? Array.from(platform.selectedOptions, (option) => option.value)
+                : [platform.value];
+
+            return platforms.length ? platforms : ['facebook'];
+        };
+        const formatDuration = (seconds) => {
+            const wholeSeconds = Math.floor(seconds);
+            return `${Math.floor(wholeSeconds / 60)}:${String(wholeSeconds % 60).padStart(2, '0')}`;
+        };
+        const updateCaptionCounter = () => {
+            const platforms = selectedPlatforms();
+            const limit = Math.min(...platforms.map((selectedPlatform) => captionLimits[selectedPlatform]));
+            const limitingPlatforms = platforms.filter((selectedPlatform) => captionLimits[selectedPlatform] === limit);
+            const captionLength = platforms.includes('tiktok')
+                ? caption.value.length
+                : Array.from(caption.value).length;
+            const words = caption.value.trim() ? caption.value.trim().split(/\s+/u).length : 0;
+            const tooLong = captionLength > limit;
+            captionCounter.textContent = `${words.toLocaleString()} words · ${captionLength.toLocaleString()} / ${limit.toLocaleString()} characters (${limitingPlatforms.map((name) => platformNames[name]).join(' and ')} maximum)`;
+            captionCounter.classList.toggle('text-danger', tooLong);
+            caption.setCustomValidity(tooLong ? `The caption exceeds the ${limit.toLocaleString()}-character limit for ${limitingPlatforms.map((name) => platformNames[name]).join(' and ')}.` : '');
+        };
+        const updateVideoDurationGuidance = () => {
+            const platforms = selectedPlatforms();
+            const limit = Math.min(...platforms.map((selectedPlatform) => reelDurationLimits[selectedPlatform]));
+            const limitingPlatforms = platforms.filter((selectedPlatform) => reelDurationLimits[selectedPlatform] === limit);
+            const minimum = Math.max(...platforms.map((selectedPlatform) => reelMinimumDurationLimits[selectedPlatform]));
+            const platformLabel = limitingPlatforms.map((name) => platformNames[name]).join(' and ');
+            let message = `Selected platform limit: ${minimum > 0 ? `${formatDuration(minimum)}–` : 'up to '}${formatDuration(limit)} for ${platformLabel}.`;
+            let validationMessage = '';
+            if (selectedVideoDuration !== null) {
+                message += ` Video duration: ${formatDuration(selectedVideoDuration)}.`;
+                if (selectedVideoDuration < minimum) {
+                    validationMessage = `This video must be at least ${formatDuration(minimum)} for the selected platforms.`;
+                } else if (selectedVideoDuration > limit) {
+                    validationMessage = `This video exceeds the ${formatDuration(limit)} maximum for ${platformLabel}.`;
+                }
+            } else {
+                message += ' Choose a video to check its duration.';
+            }
+            if (platforms.includes('tiktok')) {
+                message += ' TikTok accounts may have a shorter limit.';
+            }
+            videoDurationGuidance.textContent = message;
+            videoDurationGuidance.classList.toggle('text-danger', Boolean(validationMessage));
+            mediaInput.setCustomValidity(format.value === 'reel' ? validationMessage : '');
+        };
+        const inspectSelectedVideo = (file) => {
+            if (videoObjectUrl) {
+                URL.revokeObjectURL(videoObjectUrl);
+                videoObjectUrl = null;
+            }
+            selectedVideoDuration = null;
+            const video = document.createElement('video');
+            video.preload = 'metadata';
+            const objectUrl = URL.createObjectURL(file);
+            videoObjectUrl = objectUrl;
+            video.onloadedmetadata = () => {
+                if (videoObjectUrl !== objectUrl) {
+                    return;
+                }
+                selectedVideoDuration = video.duration;
+                URL.revokeObjectURL(objectUrl);
+                videoObjectUrl = null;
+                updateVideoDurationGuidance();
+            };
+            video.onerror = () => {
+                if (videoObjectUrl !== objectUrl) {
+                    return;
+                }
+                URL.revokeObjectURL(objectUrl);
+                videoObjectUrl = null;
+                mediaInput.setCustomValidity('Could not read the video duration. Choose a valid MP4 file.');
+                videoDurationGuidance.textContent = 'Could not read the video duration. Choose a valid MP4 file.';
+                videoDurationGuidance.classList.add('text-danger');
+            };
+            video.src = objectUrl;
+        };
         const updateFormats = () => {
             const platforms = selectedPlatforms();
             const hasNonFacebookPlatform = platforms.some((selectedPlatform) => selectedPlatform !== 'facebook');
@@ -125,9 +221,27 @@
             imageRecommendation.classList.toggle('d-none', format.value === 'reel');
             videoRecommendation.classList.toggle('d-none', format.value !== 'reel');
             scenePlanField.classList.toggle('d-none', format.value !== 'reel');
+            videoDurationGuidance.classList.toggle('d-none', format.value !== 'reel');
+            updateCaptionCounter();
+            updateVideoDurationGuidance();
+            if (format.value === 'reel' && selectedVideoDuration === null && mediaInput.files?.[0]) {
+                inspectSelectedVideo(mediaInput.files[0]);
+            }
         };
-        window.jQuery(platform).on('change', updateFormats);
+        platform.addEventListener('change', updateFormats);
         format.addEventListener('change', updateFormats);
+        caption.addEventListener('input', updateCaptionCounter);
+        mediaInput.addEventListener('change', () => {
+            const file = mediaInput.files?.[0];
+            selectedVideoDuration = null;
+            if (!file) {
+                updateVideoDurationGuidance();
+            } else if (format.value === 'reel') {
+                inspectSelectedVideo(file);
+            } else {
+                updateVideoDurationGuidance();
+            }
+        });
         updateFormats();
     })();
 </script>

@@ -77,6 +77,10 @@ return [
         'redirect_uri' => env('TIKTOK_REDIRECT_URI'),
     ],
 
+    'ffprobe' => [
+        'binary' => env('FFPROBE_BINARY', 'ffprobe'),
+    ],
+
     'parcel_tracking' => [
         'api_key' => env('TRACK17_API_KEY'),
         'api_url' => env('TRACK17_API_URL', 'https://api.17track.net'),

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\MetaContentPost;
 use App\Services\MetaContentPublisher;
+use App\Services\MetaVideoInspector;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -14,6 +15,24 @@ use RuntimeException;
 
 class MetaContentController extends Controller
 {
+    private const CAPTION_LIMITS = [
+        'facebook' => 63206,
+        'instagram' => 2200,
+        'tiktok' => 2200,
+    ];
+
+    private const REEL_DURATION_LIMITS = [
+        'facebook' => 90,
+        'instagram' => 900,
+        'tiktok' => 600,
+    ];
+
+    private const MIN_REEL_DURATION_LIMITS = [
+        'facebook' => 3,
+        'instagram' => 3,
+        'tiktok' => 0,
+    ];
+
     public function index(): View
     {
         $mediaBaseUrl = config('services.meta.public_media_base_url') ?: config('app.url');
@@ -42,9 +61,12 @@ class MetaContentController extends Controller
         return view('meta-content.create');
     }
 
-    public function store(Request $request, MetaContentPublisher $publisher): RedirectResponse
-    {
-        $data = $this->validatedData($request);
+    public function store(
+        Request $request,
+        MetaContentPublisher $publisher,
+        MetaVideoInspector $videoInspector,
+    ): RedirectResponse {
+        $data = $this->validatedData($request, $videoInspector);
         $platforms = $data['platforms'];
         $posts = [];
 
@@ -57,6 +79,7 @@ class MetaContentController extends Controller
                 'caption' => $data['caption'] ?? null,
                 'scene_plan' => $data['scene_plan'] ?? null,
                 'media_path' => $mediaPath,
+                'media_duration_seconds' => $data['media_duration_seconds'],
                 'scheduled_at' => $data['scheduled_at'] ?? null,
                 'status' => isset($data['publish_now']) ? 'draft' : (isset($data['scheduled_at']) ? 'scheduled' : 'draft'),
             ]);
@@ -95,10 +118,13 @@ class MetaContentController extends Controller
         return view('meta-content.edit', ['post' => $metaContentPost]);
     }
 
-    public function update(Request $request, MetaContentPost $metaContentPost): RedirectResponse
-    {
+    public function update(
+        Request $request,
+        MetaContentPost $metaContentPost,
+        MetaVideoInspector $videoInspector,
+    ): RedirectResponse {
         abort_if(! in_array($metaContentPost->status, ['draft', 'scheduled', 'failed'], true), 404);
-        $data = $this->validatedData($request, $metaContentPost);
+        $data = $this->validatedData($request, $videoInspector, $metaContentPost);
         $mediaPath = $metaContentPost->media_path;
         if (isset($data['media'])) {
             $mediaPath = $data['media']->store('meta-content', 'public');
@@ -112,6 +138,7 @@ class MetaContentController extends Controller
             'caption' => $data['caption'] ?? null,
             'scene_plan' => $data['scene_plan'] ?? null,
             'media_path' => $mediaPath,
+            'media_duration_seconds' => $data['media_duration_seconds'],
             'scheduled_at' => $data['scheduled_at'] ?? null,
             'status' => isset($data['scheduled_at']) ? 'scheduled' : 'draft',
             'error_message' => null,
@@ -212,8 +239,11 @@ class MetaContentController extends Controller
         return $post->status === 'scheduled' ? 'Meta content scheduled.' : 'Meta content saved as a draft.';
     }
 
-    private function validatedData(Request $request, ?MetaContentPost $post = null): array
-    {
+    private function validatedData(
+        Request $request,
+        MetaVideoInspector $videoInspector,
+        ?MetaContentPost $post = null,
+    ): array {
         $data = $request->validate([
             ...($post
                 ? ['platform' => ['required', Rule::in(['facebook', 'instagram', 'tiktok'])]]
@@ -240,8 +270,24 @@ class MetaContentController extends Controller
         if ($data['media_type'] === 'text' && array_diff($platforms, ['facebook']) !== []) {
             throw ValidationException::withMessages(['media_type' => 'Text-only posts are available for Facebook only.']);
         }
-        if (in_array('instagram', $platforms, true) && mb_strlen($data['caption'] ?? '') > 2200) {
-            throw ValidationException::withMessages(['caption' => 'Instagram captions cannot exceed 2,200 characters.']);
+        $captionLimit = min(array_map(
+            fn (string $platform): int => self::CAPTION_LIMITS[$platform],
+            $platforms,
+        ));
+        $captionLength = in_array('tiktok', $platforms, true)
+            ? intdiv(strlen(mb_convert_encoding($data['caption'] ?? '', 'UTF-16LE', 'UTF-8')), 2)
+            : mb_strlen($data['caption'] ?? '');
+        if ($captionLength > $captionLimit) {
+            $limitingPlatforms = array_filter(
+                $platforms,
+                fn (string $platform): bool => self::CAPTION_LIMITS[$platform] === $captionLimit,
+            );
+            $platformNames = collect($limitingPlatforms)
+                ->map(fn (string $platform): string => ucfirst($platform))
+                ->join(' and ');
+            throw ValidationException::withMessages([
+                'caption' => "Captions for {$platformNames} cannot exceed ".number_format($captionLimit).' characters.',
+            ]);
         }
         if ($data['media_type'] === 'reel' && (! isset($data['media']) && ! $hasExistingMedia)) {
             throw ValidationException::withMessages(['media' => 'Reels require an MP4 video upload.']);
@@ -256,6 +302,66 @@ class MetaContentController extends Controller
         if (isset($data['media']) && $data['media_type'] === 'reel'
             && $mediaMime !== 'video/mp4') {
             throw ValidationException::withMessages(['media' => 'Reels must be MP4 videos.']);
+        }
+        $mediaDurationSeconds = null;
+        if ($data['media_type'] === 'reel') {
+            if (isset($data['media'])) {
+                $mediaPath = $data['media']->getRealPath();
+                if (! is_string($mediaPath)) {
+                    throw ValidationException::withMessages(['media' => 'The uploaded video could not be checked. Please upload it again.']);
+                }
+                try {
+                    $mediaDurationSeconds = $videoInspector->durationSeconds($mediaPath);
+                } catch (RuntimeException $exception) {
+                    throw ValidationException::withMessages(['media' => $exception->getMessage()]);
+                }
+            } elseif ($post?->media_duration_seconds !== null) {
+                $mediaDurationSeconds = $post->media_duration_seconds;
+            } elseif ($existingMediaExists) {
+                $existingMediaPath = Storage::disk('public')->path($post->media_path);
+                if (! is_file($existingMediaPath)) {
+                    throw ValidationException::withMessages(['media' => 'Upload the Reel again so its duration can be checked.']);
+                }
+                try {
+                    $mediaDurationSeconds = $videoInspector->durationSeconds($existingMediaPath);
+                } catch (RuntimeException $exception) {
+                    throw ValidationException::withMessages(['media' => $exception->getMessage()]);
+                }
+            }
+
+            $minDurationSeconds = max(array_map(
+                fn (string $platform): int => self::MIN_REEL_DURATION_LIMITS[$platform],
+                $platforms,
+            ));
+            if ($mediaDurationSeconds < $minDurationSeconds) {
+                $minimumPlatforms = array_filter(
+                    $platforms,
+                    fn (string $platform): bool => self::MIN_REEL_DURATION_LIMITS[$platform] === $minDurationSeconds
+                        && $minDurationSeconds > 0,
+                );
+                $platformNames = collect($minimumPlatforms)
+                    ->map(fn (string $platform): string => ucfirst($platform))
+                    ->join(' and ');
+                throw ValidationException::withMessages([
+                    'media' => "Reels for {$platformNames} must be at least {$minDurationSeconds} seconds long.",
+                ]);
+            }
+            $maxDurationSeconds = min(array_map(
+                fn (string $platform): int => self::REEL_DURATION_LIMITS[$platform],
+                $platforms,
+            ));
+            if ($mediaDurationSeconds > $maxDurationSeconds) {
+                $limitingPlatforms = array_filter(
+                    $platforms,
+                    fn (string $platform): bool => self::REEL_DURATION_LIMITS[$platform] === $maxDurationSeconds,
+                );
+                $platformNames = collect($limitingPlatforms)
+                    ->map(fn (string $platform): string => ucfirst($platform))
+                    ->join(' and ');
+                throw ValidationException::withMessages([
+                    'media' => "Reels for {$platformNames} cannot exceed {$maxDurationSeconds} seconds.",
+                ]);
+            }
         }
         if (in_array('instagram', $platforms, true) && $data['media_type'] === 'image'
             && $mediaMime !== null && $mediaMime !== 'image/jpeg') {
@@ -273,6 +379,7 @@ class MetaContentController extends Controller
         }
 
         $data['platforms'] = $platforms;
+        $data['media_duration_seconds'] = $mediaDurationSeconds;
 
         return $data;
     }

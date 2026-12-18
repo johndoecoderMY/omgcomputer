@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\MetaContentPost;
 use App\Models\User;
+use App\Services\MetaVideoInspector;
 use Database\Seeders\MetaContentDraftsSeeder;
 use Database\Seeders\PlannerRoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -23,6 +24,9 @@ class MetaContentTest extends TestCase
         parent::setUp();
 
         Storage::fake('public');
+        $this->mock(MetaVideoInspector::class, function ($mock): void {
+            $mock->shouldReceive('durationSeconds')->andReturn(30.0);
+        });
         config([
             'app.url' => 'https://omgcomputer.example.test',
             'filesystems.disks.public.url' => 'https://omgcomputer.example.test/storage',
@@ -47,12 +51,14 @@ class MetaContentTest extends TestCase
             ->assertSee('Instagram')
             ->assertSee('TikTok')
             ->assertSee('name="platforms[]" multiple', false)
-            ->assertSee('meta-scene-plan-field', false)
+            ->assertSee('<div class="col-12 d-none" id="meta-scene-plan-field">', false)
             ->assertSee('name="scene_plan"', false)
             ->assertSee('1080 × 1350 px')
             ->assertSee('1080 × 1920 px')
             ->assertSee('tiktok-planning-notice', false)
             ->assertSee('meta-publish-now', false)
+            ->assertSee('Platform limits are characters, not words: Facebook 63,206; Instagram 2,200; TikTok 2,200 UTF-16 characters.')
+            ->assertSee('id="meta-video-duration-guidance"', false)
             ->assertSee('Take photo for image posts')
             ->assertSee('Choose a file for images or MP4 reels.')
             ->assertSee('capture', false);
@@ -209,6 +215,58 @@ class MetaContentTest extends TestCase
             'media_type' => 'text',
             'caption' => 'Facebook text-only post',
         ])->assertRedirect(route('meta-content.index'));
+    }
+
+    public function test_tiktok_caption_limit_counts_utf16_characters(): void
+    {
+        $this->actingAs($this->staffUser());
+
+        $this->from(route('meta-content.create'))->post(route('meta-content.store'), [
+            'platform' => 'tiktok',
+            'media_type' => 'image',
+            'caption' => str_repeat('😀', 1101),
+            'media' => UploadedFile::fake()->image('post.jpg'),
+        ])->assertSessionHasErrors('caption');
+    }
+
+    public function test_reel_duration_uses_the_strictest_selected_platform_limit(): void
+    {
+        $this->actingAs($this->staffUser());
+
+        foreach ([
+            [['facebook', 'instagram'], 91.0],
+            [['instagram'], 901.0],
+            [['tiktok'], 601.0],
+            [['facebook'], 2.9],
+        ] as [$platforms, $duration]) {
+            $this->mock(MetaVideoInspector::class, function ($mock) use ($duration): void {
+                $mock->shouldReceive('durationSeconds')->once()->andReturn($duration);
+            });
+
+            $this->from(route('meta-content.create'))->post(route('meta-content.store'), [
+                'platforms' => $platforms,
+                'media_type' => 'reel',
+                'caption' => 'Duration check',
+                'media' => UploadedFile::fake()->create('reel.mp4', 100, 'video/mp4'),
+            ])->assertSessionHasErrors('media');
+        }
+    }
+
+    public function test_scene_plan_is_shown_when_editing_a_reel_and_hidden_for_other_formats(): void
+    {
+        $this->actingAs($this->staffUser());
+        $reel = MetaContentPost::query()->create([
+            'platform' => 'facebook',
+            'media_type' => 'reel',
+            'caption' => 'Reel caption',
+            'scene_plan' => 'Start with the product close-up.',
+            'status' => 'draft',
+        ]);
+
+        $this->get(route('meta-content.edit', $reel))
+            ->assertOk()
+            ->assertSee('<div class="col-12" id="meta-scene-plan-field">', false)
+            ->assertSee('Start with the product close-up.');
     }
 
     public function test_facebook_text_can_publish_and_meta_errors_are_saved_for_retry(): void
