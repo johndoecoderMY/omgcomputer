@@ -180,6 +180,34 @@ class AdminMaintenanceTest extends TestCase
             ->assertSessionHas('maintenance_success', 'Database migrations completed.');
     }
 
+    public function test_optimize_clear_rate_limit_is_separate_from_git_pull_requests(): void
+    {
+        Role::findOrCreate('admin', 'web');
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+
+        $this->mock(GitPullService::class, function (MockInterface $mock): void {
+            $mock->shouldReceive('pull')->times(10);
+        });
+
+        Artisan::shouldReceive('call')
+            ->once()
+            ->with('optimize:clear', [])
+            ->andReturn(0);
+        Artisan::shouldReceive('output')->once()->andReturn('Cached events cleared.');
+
+        $this->actingAs($admin);
+        for ($attempt = 0; $attempt < 10; $attempt++) {
+            $this->post(route('admin.maintenance.git-pull'))
+                ->assertRedirect(route('admin.maintenance.index'))
+                ->assertSessionHas('maintenance_success');
+        }
+
+        $this->post(route('admin.maintenance.optimize-clear'))
+            ->assertRedirect(route('admin.maintenance.index'))
+            ->assertSessionHas('maintenance_success', 'Laravel optimization caches cleared.');
+    }
+
     public function test_administrator_can_run_only_selected_seeders(): void
     {
         Role::findOrCreate('admin', 'web');
