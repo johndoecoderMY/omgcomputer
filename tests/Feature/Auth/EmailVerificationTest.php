@@ -3,12 +3,12 @@
 namespace Tests\Feature\Auth;
 
 use App\Models\User;
-use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Auth\Events\Verified;
+use Illuminate\Auth\Notifications\VerifyEmail;
+use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
-use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Support\Facades\URL;
 use Tests\TestCase;
 
@@ -54,6 +54,27 @@ class EmailVerificationTest extends TestCase
             ->assertSessionHas('status', 'verification-link-sent');
 
         Notification::assertSentTo($user, VerifyEmail::class);
+    }
+
+    public function test_verification_email_uses_the_branded_layout_and_plain_text_fallback(): void
+    {
+        $user = User::factory()->unverified()->create(['name' => 'Taylor']);
+        $message = (new VerifyEmail)->toMail($user);
+        $html = (string) $message->render();
+
+        $this->assertSame('Verify your OMG Computer account', $message->subject);
+        $this->assertStringContainsString('logoex2w.png', $html);
+        $this->assertStringContainsString('EMAIL VERIFICATION', $html);
+        $this->assertStringContainsString('Hello Taylor,', $html);
+        $this->assertStringContainsString('Verify email address', $html);
+        $this->assertStringContainsString('verify-email/'.$user->id.'/'.sha1($user->email), $html);
+        $this->assertStringContainsString('Questions? Reply to this email', $html);
+        $this->assertSame('emails.verify-email', $message->view['html']);
+        $this->assertSame('emails.verify-email-text', $message->view['text']);
+        $this->assertStringContainsString(
+            'Confirm this email address to activate your OMG Computer account:',
+            view($message->view['text'], $message->viewData)->render(),
+        );
     }
 
     public function test_email_can_be_verified_with_a_valid_signed_link(): void

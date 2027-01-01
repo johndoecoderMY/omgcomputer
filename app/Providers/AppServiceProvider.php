@@ -16,8 +16,10 @@ use App\Models\ProjectTechnology;
 use App\Models\Task;
 use App\Observers\ProjectActivityObserver;
 use App\Services\MailSettingsService;
+use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\View;
@@ -39,6 +41,18 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Schema::defaultStringLength(191);
+
+        VerifyEmail::toMailUsing(static function ($notifiable, string $verificationUrl): MailMessage {
+            $viewData = [
+                'recipientName' => $notifiable->name ?: 'there',
+                'verificationUrl' => $verificationUrl,
+            ];
+
+            return (new MailMessage)
+                ->subject('Verify your OMG Computer account')
+                ->view('emails.verify-email', $viewData)
+                ->text('emails.verify-email-text', $viewData);
+        });
 
         foreach ([
             Attachment::class,
