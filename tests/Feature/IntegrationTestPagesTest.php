@@ -3,9 +3,11 @@
 namespace Tests\Feature;
 
 use App\Mail\IntegrationTestMail;
+use App\Models\ChipSetting;
 use App\Models\User;
 use App\Models\WhatsAppInboundMessage;
 use App\Notifications\IntegrationTestNotification;
+use App\Services\ChipCollect;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as ClientRequest;
 use Illuminate\Support\Facades\Http;
@@ -77,7 +79,7 @@ class IntegrationTestPagesTest extends TestCase
             'services.chip.test_mode' => false,
             'services.chip.live_enabled' => false,
         ]);
-        \App\Models\ChipSetting::query()->create([
+        ChipSetting::query()->create([
             'id' => 'primary',
             'test_mode' => false,
         ]);
@@ -100,8 +102,8 @@ class IntegrationTestPagesTest extends TestCase
             ->assertDontSee('chip-test-mode');
         $this->actingAs($admin)->post(route('reports.integrations.chip.mode'), ['test_mode' => '0'])
             ->assertForbidden();
-        $this->assertTrue(app(\App\Services\ChipCollect::class)->isTestMode());
-        $this->assertSame('test-brand', app(\App\Services\ChipCollect::class)->brandId());
+        $this->assertTrue(app(ChipCollect::class)->isTestMode());
+        $this->assertSame('test-brand', app(ChipCollect::class)->brandId());
 
         $this->actingAs($admin)->post(route('reports.integrations.chip.check'))
             ->assertRedirect(route('reports.integrations.chip'));
@@ -123,7 +125,7 @@ class IntegrationTestPagesTest extends TestCase
         $this->expectException(\RuntimeException::class);
         $this->expectExceptionMessage('CHIP live payments are disabled.');
 
-        app(\App\Services\ChipCollect::class)->createPurchase([], false);
+        app(ChipCollect::class)->createPurchase([], false);
     }
 
     public function test_chip_uses_test_secret_when_primary_key_is_empty(): void
@@ -147,7 +149,7 @@ class IntegrationTestPagesTest extends TestCase
             'https://gate.chip-in.asia/api/v1/public_key/' => Http::response(json_encode($publicKey), 200, ['Content-Type' => 'application/json']),
         ]);
 
-        app(\App\Services\ChipCollect::class)->testConnection();
+        app(ChipCollect::class)->testConnection();
 
         Http::assertSent(fn (ClientRequest $request): bool => $request->method() === 'GET'
             && $request->url() === 'https://gate.chip-in.asia/api/v1/public_key/'
@@ -856,6 +858,8 @@ class IntegrationTestPagesTest extends TestCase
             ->assertSee('Booking confirmed (customer)')
             ->assertSee('Repair step added (staff)')
             ->assertSee('Project event scheduled (staff)')
+            ->assertSee('Email verification')
+            ->assertSee('Verify your OMG Computer account')
             ->assertSee('width:100%;max-width:600px', false);
 
         foreach ([
@@ -871,6 +875,7 @@ class IntegrationTestPagesTest extends TestCase
             'project_created',
             'project_updated',
             'project_event',
+            'email_verification',
         ] as $preview) {
             $response->assertSee('data-email-preview="'.$preview.'"', false);
         }

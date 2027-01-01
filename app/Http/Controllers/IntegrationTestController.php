@@ -16,6 +16,7 @@ use App\Services\ChipCollect;
 use App\Services\CpanelEmailProvisioner;
 use App\Services\MailSettingsService;
 use App\Services\ParcelTrackingService;
+use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -163,6 +164,9 @@ class IntegrationTestController extends Controller
         $project = new Project(['name' => 'Website refresh']);
         $project->id = 456;
         $sampleStaff = new User(['name' => 'Sample Staff', 'email' => 'staff@example.com']);
+        $sampleVerificationUser = new User(['name' => 'Sample Customer', 'email' => 'customer@example.com']);
+        $sampleVerificationUser->id = 789;
+        $verificationMail = (new VerifyEmail)->toMail($sampleVerificationUser);
         $workspacePreview = static function (string $label, string $title, string $message, string $url) use ($sampleStaff): array {
             $mail = (new WorkspaceNotification($title, $message, $url))->toMail($sampleStaff);
 
@@ -262,6 +266,11 @@ class IntegrationTestController extends Controller
                     'recipientName' => 'Sample Member',
                     'invitationUrl' => url('/verify-email/sample-preview'),
                 ])->render(),
+            ],
+            'email_verification' => [
+                'label' => 'Email verification',
+                'subject' => $verificationMail->subject,
+                'html' => (string) $verificationMail->render(),
             ],
             'test_email' => [
                 'label' => 'Test email',
