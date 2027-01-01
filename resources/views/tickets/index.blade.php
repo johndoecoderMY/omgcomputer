@@ -8,6 +8,79 @@
         display: none;
     }
 
+    @media (max-width: 767.98px) {
+        .ticket-list-card {
+            padding-bottom: 5rem !important;
+        }
+
+        .ticket-table-responsive table {
+            border-collapse: separate;
+            border-spacing: 0;
+        }
+
+        .ticket-table-responsive thead {
+            display: none;
+        }
+
+        .ticket-table-responsive tbody {
+            display: grid;
+            gap: .75rem;
+        }
+
+        .ticket-table-responsive tbody tr {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto;
+            align-items: start;
+            border: 1px solid var(--bs-border-color);
+            border-radius: .75rem;
+            background: var(--bs-body-bg);
+            overflow: hidden;
+        }
+
+        .ticket-table-responsive tbody td {
+            min-width: 0;
+            padding: .75rem;
+            border: 0;
+            background: transparent;
+        }
+
+        .ticket-table-responsive tbody .ticket-primary-column {
+            grid-column: 1;
+            grid-row: 1;
+        }
+
+        .ticket-table-responsive tbody .ticket-status-column {
+            grid-column: 2;
+            grid-row: 1;
+            padding-left: 0;
+            text-align: right;
+            white-space: nowrap;
+        }
+
+        .ticket-table-responsive tbody .ticket-mobile-details-column {
+            grid-column: 1 / -1;
+            padding-top: 0;
+        }
+
+        .ticket-mobile-details summary {
+            display: flex;
+            min-height: 44px;
+            align-items: center;
+            color: var(--bs-primary);
+            cursor: pointer;
+            font-weight: 600;
+        }
+
+        .ticket-mobile-details dd {
+            overflow-wrap: anywhere;
+        }
+
+        .ticket-filter-fab {
+            bottom: calc(1rem + env(safe-area-inset-bottom));
+            min-height: 48px;
+        }
+    }
+
     @media (max-width: 991.98px) {
         .ticket-filter-fab {
             position: fixed;
@@ -35,7 +108,7 @@
         <div class="alert alert-success" role="status">{{ session('success') }}</div>
     @endif
 
-    <div class="card p-2">
+    <div class="card p-2 ticket-list-card">
         <div class="d-flex justify-content-end mb-2">
             <button class="ticket-filter-toolbar-button btn btn-outline-primary d-none d-lg-inline-flex" type="button" data-bs-toggle="modal" data-bs-target="#ticket-filters-modal">
                 <span class="bi bi-filter me-2" aria-hidden="true"></span>Filters
@@ -44,24 +117,25 @@
                 @endif
             </button>
         </div>
-        <div class="table-responsive">
+        <div class="table-responsive ticket-table-responsive">
             <table class="table table-hover align-middle mb-0 table-bordered" data-datatable
                 data-source="{{ route('tickets.datatable', request()->only(['status', 'assigned'])) }}"
                 data-columns="{{ json_encode([
-                    ['data' => 'ticket', 'name' => 'ticket_number', 'orderable' => true, 'searchable' => true],
-                    ['data' => 'customer_name', 'name' => 'customer_name', 'orderable' => false, 'searchable' => true],
-                    ['data' => 'device', 'name' => 'device', 'orderable' => false, 'searchable' => true],
-                    ['data' => 'project_name', 'name' => 'project_name', 'orderable' => false, 'searchable' => true],
-                    ['data' => 'status_label', 'name' => 'status', 'orderable' => true, 'searchable' => false],
-                    ['data' => 'priority_label', 'name' => 'priority', 'orderable' => true, 'searchable' => false],
-                    ['data' => 'assignee_name', 'name' => 'assignee_name', 'orderable' => false, 'searchable' => true],
-                    ['data' => 'due_date', 'name' => 'due_at', 'orderable' => true, 'searchable' => false],
-                    ['data' => 'actions', 'orderable' => false, 'searchable' => false],
+                    ['data' => 'ticket', 'name' => 'ticket_number', 'orderable' => true, 'searchable' => true, 'className' => 'ticket-primary-column'],
+                    ['data' => 'customer_name', 'name' => 'customer_name', 'orderable' => false, 'searchable' => true, 'className' => 'd-none d-md-table-cell'],
+                    ['data' => 'device', 'name' => 'device', 'orderable' => false, 'searchable' => true, 'className' => 'd-none d-md-table-cell'],
+                    ['data' => 'project_name', 'name' => 'project_name', 'orderable' => false, 'searchable' => true, 'className' => 'd-none d-md-table-cell'],
+                    ['data' => 'status_label', 'name' => 'status', 'orderable' => true, 'searchable' => false, 'className' => 'ticket-status-column'],
+                    ['data' => 'priority_label', 'name' => 'priority', 'orderable' => true, 'searchable' => false, 'className' => 'd-none d-md-table-cell'],
+                    ['data' => 'assignee_name', 'name' => 'assignee_name', 'orderable' => false, 'searchable' => true, 'className' => 'd-none d-md-table-cell'],
+                    ['data' => 'due_date', 'name' => 'due_at', 'orderable' => true, 'searchable' => false, 'className' => 'd-none d-md-table-cell'],
+                    ['data' => 'mobile_details', 'orderable' => false, 'searchable' => false, 'className' => 'ticket-mobile-details-column d-md-none'],
+                    ['data' => 'actions', 'orderable' => false, 'searchable' => false, 'className' => 'd-none d-md-table-cell'],
                 ]) }}">
                 <thead>
                     <tr>
                         <th>Ticket</th><th>Customer</th><th>Device</th><th>Project</th>
-                        <th>Status</th><th>Priority</th><th>Assigned to</th><th>Due</th><th>Actions</th>
+                        <th>Status</th><th>Priority</th><th>Assigned to</th><th>Due</th><th></th><th>Actions</th>
                     </tr>
                 </thead>
                 <tbody></tbody>

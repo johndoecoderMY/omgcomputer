@@ -14,7 +14,7 @@
     data-notification-read-prefix="{{ url('/notifications') }}">
     @include('layouts.guest.navbar')
 
-    @unless (request()->getPathInfo() === '/')
+    @unless (request()->getPathInfo() === '/' || request()->routeIs('website-previews.index'))
         <div class="container" style="padding-top: 5rem; padding-bottom: 1rem;">
             <a class="d-inline-flex align-items-center text-primary text-decoration-none mb-1" href="{{ url('/') }}">
                 <span class="bi bi-arrow-left me-2" aria-hidden="true"></span>{{ __('Back to OMG Computer') }}

@@ -9,6 +9,11 @@
                 @foreach ($errors->all() as $error)<div>{{ $error }}</div>@endforeach
             </div>
         @endif
+        @if ($post?->content_group_id)
+            <div class="col-12 alert alert-info mb-0" role="status">
+                This post is part of a shared cross-platform plan. Changes here apply to {{ ucfirst($post->platform) }} only and separate it from the group.
+            </div>
+        @endif
         <div class="col-md-6">
             <label class="form-label" for="meta-platform">{{ $post ? 'Platform' : 'Platforms' }}</label>
             @if ($post)
@@ -26,7 +31,7 @@
                     <option value="instagram" @selected(in_array('instagram', $selectedPlatforms, true))>Instagram</option>
                     <option value="tiktok" @selected(in_array('tiktok', $selectedPlatforms, true))>TikTok</option>
                 </select>
-                <div class="form-text">The same caption, scene plan, and media will be saved as a separate post for each selected platform.</div>
+                <div class="form-text">If you select multiple platforms, the caption, scene plan, and media are shared. Each platform keeps its own status and publishing action.</div>
             @endif
             @error('platforms')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
             @error('platforms.*')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
@@ -41,19 +46,33 @@
             @error('media_type')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
         </div>
         <div class="col-12">
-            <label class="form-label" for="meta-caption">Caption or post text</label>
-            <textarea class="form-control" id="meta-caption" name="caption" rows="5">{{ old('caption', $post?->caption) }}</textarea>
-            <div class="form-text" id="meta-caption-counter" aria-live="polite">
-                Platform limits are characters, not words: Facebook 63,206; Instagram 2,200; TikTok 2,200 UTF-16 characters.
+            <label class="form-label" id="meta-caption-label" for="meta-caption">Caption or post text</label>
+            <x-rich-text-editor id="meta-caption" name="caption_html" label="Caption"
+                :initial-value="old('caption_html', $post?->caption_html ?? $post?->caption ?? old('caption'))"
+                help-text="Formatting is saved in your planner. Publishing sends the plain-text caption."
+                placeholder="Write your caption or post text." :maxlength="500000" />
+            <div class="mt-2">
+                <div class="d-flex flex-wrap justify-content-between gap-1">
+                    <div class="form-text" id="meta-caption-counter" role="status" aria-live="polite" aria-atomic="true">
+                        Platform limits: Facebook 63,206; Instagram 2,200; TikTok 2,200 UTF-16 characters.
+                    </div>
+                    <span class="form-text">Characters used</span>
+                </div>
+                <div class="progress mt-1" id="meta-caption-progress" role="progressbar"
+                    aria-label="Caption character limit" aria-valuemin="0" aria-valuemax="63206" aria-valuenow="0">
+                    <div class="progress-bar" id="meta-caption-progress-bar" style="width: 0%"></div>
+                </div>
             </div>
             <div class="form-text">Text-only posts are available for Facebook only.</div>
             @error('caption')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
+            @error('caption_html')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
         </div>
         <div @class(['col-12', 'd-none' => old('media_type', $post?->media_type ?? 'text') !== 'reel']) id="meta-scene-plan-field">
-            <label class="form-label" for="meta-scene-plan">Reel scene plan</label>
-            <textarea class="form-control" id="meta-scene-plan" name="scene_plan" rows="5" maxlength="10000"
-                placeholder="Plan each scene, shot, on-screen text, or voice-over.">{{ old('scene_plan', $post?->scene_plan) }}</textarea>
-            <div class="form-text">Add shot-by-shot planning notes for Reels, separate from the caption. Leave blank for text or image posts. These notes are saved with the content plan and are not published.</div>
+            <label class="form-label" id="meta-scene-plan-label" for="meta-scene-plan">Reel scene plan</label>
+            <x-rich-text-editor id="meta-scene-plan" name="scene_plan" label="Reel scene plan"
+                :initial-value="old('scene_plan', $post?->scene_plan)"
+                help-text="Use this space for shots, on-screen text, or voice-over. It is saved for planning and is not published."
+                placeholder="Plan each scene, shot, on-screen text, or voice-over." :maxlength="100000" />
             @error('scene_plan')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
         </div>
         <div class="col-12">
@@ -113,8 +132,11 @@
         const imageRecommendation = document.querySelector('[data-image-recommendation]');
         const videoRecommendation = document.querySelector('[data-video-recommendation]');
         const scenePlanField = document.getElementById('meta-scene-plan-field');
-        const caption = document.getElementById('meta-caption');
+        const caption = document.getElementById('meta-caption-source');
+        const captionSurface = document.getElementById('meta-caption');
         const captionCounter = document.getElementById('meta-caption-counter');
+        const captionProgress = document.getElementById('meta-caption-progress');
+        const captionProgressBar = document.getElementById('meta-caption-progress-bar');
         const mediaInput = document.getElementById('meta-media');
         const videoDurationGuidance = document.getElementById('meta-video-duration-guidance');
         const existingDurationValue = document.getElementById('meta-existing-video-duration').dataset.duration;
@@ -133,6 +155,14 @@
 
             return platforms.length ? platforms : ['facebook'];
         };
+        const plainText = (html) => {
+            const parsed = new DOMParser().parseFromString(html, 'text/html');
+            parsed.querySelectorAll('script, style').forEach((element) => element.remove());
+            parsed.querySelectorAll('br').forEach((element) => element.replaceWith('\n'));
+            parsed.querySelectorAll('p, li, blockquote').forEach((element) => element.append('\n'));
+
+            return (parsed.body.textContent || '').replace(/\n{2,}/g, '\n').trim();
+        };
         const formatDuration = (seconds) => {
             const wholeSeconds = Math.floor(seconds);
             return `${Math.floor(wholeSeconds / 60)}:${String(wholeSeconds % 60).padStart(2, '0')}`;
@@ -141,14 +171,21 @@
             const platforms = selectedPlatforms();
             const limit = Math.min(...platforms.map((selectedPlatform) => captionLimits[selectedPlatform]));
             const limitingPlatforms = platforms.filter((selectedPlatform) => captionLimits[selectedPlatform] === limit);
+            const text = captionSurface.innerText || plainText(caption.value);
             const captionLength = platforms.includes('tiktok')
-                ? caption.value.length
-                : Array.from(caption.value).length;
-            const words = caption.value.trim() ? caption.value.trim().split(/\s+/u).length : 0;
+                ? text.length
+                : Array.from(text).length;
+            const words = text ? text.split(/\s+/u).length : 0;
             const tooLong = captionLength > limit;
             captionCounter.textContent = `${words.toLocaleString()} words · ${captionLength.toLocaleString()} / ${limit.toLocaleString()} characters (${limitingPlatforms.map((name) => platformNames[name]).join(' and ')} maximum)`;
             captionCounter.classList.toggle('text-danger', tooLong);
-            caption.setCustomValidity(tooLong ? `The caption exceeds the ${limit.toLocaleString()}-character limit for ${limitingPlatforms.map((name) => platformNames[name]).join(' and ')}.` : '');
+            captionProgress.setAttribute('aria-valuemax', String(limit));
+            captionProgress.setAttribute('aria-valuenow', String(Math.min(captionLength, limit)));
+            captionProgressBar.style.width = `${Math.min((captionLength / limit) * 100, 100)}%`;
+            captionProgressBar.classList.toggle('bg-danger', tooLong);
+            captionProgressBar.classList.toggle('bg-warning', !tooLong && captionLength >= limit * 0.8);
+            captionProgressBar.classList.toggle('bg-primary', !tooLong && captionLength < limit * 0.8);
+            captionSurface.setAttribute('aria-invalid', String(tooLong));
         };
         const updateVideoDurationGuidance = () => {
             const platforms = selectedPlatforms();
@@ -238,6 +275,14 @@
         platform.addEventListener('change', updateFormats);
         format.addEventListener('change', updateFormats);
         caption.addEventListener('input', updateCaptionCounter);
+        caption.closest('form').addEventListener('submit', (event) => {
+            caption.value = captionSurface.innerHTML;
+            updateCaptionCounter();
+            if (captionSurface.getAttribute('aria-invalid') === 'true') {
+                event.preventDefault();
+                captionSurface.focus();
+            }
+        });
         mediaInput.addEventListener('change', () => {
             const file = mediaInput.files?.[0];
             selectedVideoDuration = null;

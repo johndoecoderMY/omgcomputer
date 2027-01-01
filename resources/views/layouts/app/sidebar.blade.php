@@ -183,25 +183,6 @@
                             </div>
                         </a>
                     </li>
-                    @role('admin')
-                        <li class="nav-item">
-                            <a class="nav-link" href="{{ route('self-test.index') }}">
-                                <div class="d-flex align-items-center">
-                                    <span class="nav-link-icon"><span class="bi bi-check2-square"></span></span>
-                                    <span class="nav-link-text ps-1">My self-test checklist</span>
-                                </div>
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link" href="{{ route('admin.merchant-document-checklist') }}">
-                                <div class="d-flex align-items-center">
-                                    <span class="nav-link-icon"><span class="bi bi-list-check"></span></span>
-                                    <span class="nav-link-text ps-1">Merchant document checklist</span>
-                                </div>
-                            </a>
-                        </li>
-                    @endrole
-
                     {{-- Bookings --}}
                     <li class="nav-item">
                         <div class="row navbar-vertical-label-wrapper mt-3 mb-2">
@@ -482,14 +463,6 @@
                             @endrole
                         @endif
 
-                        @if (auth()->user()->hasRole('admin') || auth()->user()->can('drama_content.manage'))
-                            <a class="nav-link" href="{{ route('drama-content.index') }}">
-                                <div class="d-flex align-items-center">
-                                    <span class="nav-link-icon"><span class="bi bi-film"></span></span>
-                                    <span class="nav-link-text ps-1">Drama Content</span>
-                                </div>
-                            </a>
-                        @endif
                         @if (auth()->user()->hasRole('admin') || auth()->user()->can('meta_content.view'))
                             <a class="nav-link dropdown-indicator" href="#marketingMenu" role="button" data-bs-toggle="collapse"
                                 aria-expanded="false" aria-controls="marketingMenu">

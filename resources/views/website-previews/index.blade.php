@@ -31,6 +31,14 @@
         pointer-events: none;
     }
     .portfolio-hero-content { position: relative; z-index: 1; }
+    .portfolio-breadcrumb { position: relative; z-index: 1; margin-bottom: 2.5rem; }
+    .portfolio-breadcrumb a {
+        color: rgba(255, 255, 255, .72);
+        text-decoration: none;
+        transition: color .2s ease;
+    }
+    .portfolio-breadcrumb a:hover,
+    .portfolio-breadcrumb a:focus-visible { color: #fff; }
     .portfolio-eyebrow {
         color: #ff7849;
         background: rgba(var(--falcon-primary-rgb), .12);
@@ -92,6 +100,8 @@
         color: var(--portfolio-muted);
         text-align: center;
     }
+    .portfolio-filters .btn { min-width: 6rem; }
+    .portfolio-card-column[hidden] { display: none !important; }
     .portfolio-showcase { padding: 5rem 0; background: var(--falcon-gray-100, #f8f9fa); }
     .portfolio-contact .contact-kicker,
     .portfolio-contact .contact-icon { color: #ff4b0b; }
@@ -139,12 +149,14 @@
     }
     @media (max-width: 575.98px) {
         .portfolio-hero { padding: 7rem 0 3rem; }
+        .portfolio-breadcrumb { margin-bottom: 2rem; }
         .portfolio-title { font-size: clamp(2.7rem, 13vw, 4rem); }
-        .portfolio-mosaic { min-height: 320px; margin: 0 -.5rem; }
+        .portfolio-mosaic { min-height: 0; margin: 0 -.5rem; }
         .portfolio-mosaic-card { border-width: 5px; border-radius: 9px; }
-        .portfolio-mosaic-card-1 { width: 58%; height: 40%; }
-        .portfolio-mosaic-card-2 { width: 62%; height: 42%; }
-        .portfolio-mosaic-card-3 { width: 58%; height: 40%; }
+        .portfolio-mosaic-card:not(:first-child) { display: none; }
+        .portfolio-mosaic-card-1 { position: relative; top: auto; right: auto; left: auto; width: 100%; height: auto; aspect-ratio: 1.55; transform: none; }
+        .portfolio-mosaic-card-1:hover { transform: none; }
+        .portfolio-mosaic-empty { position: relative; inset: auto; min-height: 200px; }
         .portfolio-showcase { padding: 3.5rem 0; }
         .portfolio-contact { padding-block: 3rem !important; }
         .portfolio-contact-card { padding: .25rem !important; }
@@ -167,6 +179,11 @@
 <div class="portfolio-page">
     <section class="portfolio-hero">
         <div class="container portfolio-hero-content">
+            <nav class="portfolio-breadcrumb" aria-label="{{ __('Breadcrumb') }}">
+                <a class="d-inline-flex align-items-center" href="{{ url('/') }}">
+                    <span class="bi bi-arrow-left me-2" aria-hidden="true"></span>{{ __('Back to OMG Computer') }}
+                </a>
+            </nav>
             <div class="row align-items-center g-4 g-lg-5">
                 <div class="col-lg-5">
                     <span class="portfolio-eyebrow badge rounded-pill px-3 py-2 text-uppercase fw-bold">
@@ -182,7 +199,7 @@
                         <a class="btn btn-primary btn-lg rounded-pill px-4" href="#portfolio">
                             {{ __('Explore demos') }} <span class="bi bi-arrow-down ms-1" aria-hidden="true"></span>
                         </a>
-                        <a class="btn btn-primary btn-lg rounded-pill px-4" href="#contact">
+                        <a class="btn btn-outline-light btn-lg rounded-pill px-4" href="#contact">
                             {{ __('Request a website') }}
                         </a>
                     </div>
@@ -193,7 +210,9 @@
                 <div class="col-lg-7">
                     <div class="portfolio-mosaic" role="group" aria-label="{{ __('Screenshots of OMG Computer website demos') }}">
                         @forelse ($previews->take(3) as $preview)
-                            @php($galleryUrls = [Storage::disk('public')->url($preview->image_path), ...collect($preview->gallery_images ?? [])->map(fn (string $path): string => Storage::disk('public')->url($path))->all()])
+                            @php
+                                $galleryUrls = [Storage::disk('public')->url($preview->image_path), ...collect($preview->gallery_images ?? [])->map(fn (string $path): string => Storage::disk('public')->url($path))->all()];
+                            @endphp
                             <button class="portfolio-mosaic-card portfolio-mosaic-card-{{ $loop->iteration }}"
                                 type="button" data-portfolio-lightbox
                                 data-gallery="{{ json_encode($galleryUrls, JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_TAG | JSON_HEX_AMP) }}"
@@ -234,10 +253,27 @@
                 </div>
             </div>
 
+            <div class="portfolio-filters d-flex flex-wrap gap-2 mb-4" role="group" aria-label="{{ __('Filter website previews') }}">
+                <button class="btn btn-outline-primary rounded-pill active" type="button" data-portfolio-filter="all" aria-pressed="true">{{ __('All') }}</button>
+                <button class="btn btn-outline-primary rounded-pill" type="button" data-portfolio-filter="landing-pages" aria-pressed="false">{{ __('Landing pages') }}</button>
+                <button class="btn btn-outline-primary rounded-pill" type="button" data-portfolio-filter="dashboard" aria-pressed="false">{{ __('Dashboard') }}</button>
+                <button class="btn btn-outline-primary rounded-pill" type="button" data-portfolio-filter="pos" aria-pressed="false">{{ __('POS') }}</button>
+            </div>
+
             @if ($previews->isNotEmpty())
                 <div class="row g-4">
                     @foreach ($previews as $preview)
-                        <div class="col-md-6 col-xl-4">
+                        @php
+                            $previewType = strtolower(implode(' ', array_filter([
+                                $preview->title,
+                                $preview->category,
+                                $preview->description,
+                            ])));
+                            $filterCategory = str_contains($previewType, 'dashboard')
+                                ? 'dashboard'
+                                : (preg_match('/\bpos\b|point[- ]of[- ]sale/', $previewType) ? 'pos' : 'landing-pages');
+                        @endphp
+                        <div class="portfolio-card-column col-md-6 col-xl-4" data-portfolio-card data-portfolio-category="{{ $filterCategory }}">
                             @php($galleryUrls = [Storage::disk('public')->url($preview->image_path), ...collect($preview->gallery_images ?? [])->map(fn (string $path): string => Storage::disk('public')->url($path))->all()])
                             <article class="portfolio-card card h-100 border-0 shadow-sm overflow-hidden">
                                 <button class="btn d-block w-100 bg-body-tertiary p-0 border-0" type="button"
@@ -276,6 +312,9 @@
                         </div>
                     @endforeach
                 </div>
+                <p class="text-center text-body-secondary mt-4 mb-0" data-portfolio-filter-empty role="status" hidden>
+                    {{ __('No previews in this category yet.') }}
+                </p>
             @else
                 <div class="card border-0 shadow-sm text-center p-4 p-md-5">
                     <div class="card-body">
@@ -359,6 +398,9 @@
         const previewLabel = modalElement.querySelector('[data-lightbox-preview-label]');
         const previous = modalElement.querySelector('[data-lightbox-previous]');
         const next = modalElement.querySelector('[data-lightbox-next]');
+        const filterButtons = document.querySelectorAll('[data-portfolio-filter]');
+        const portfolioCards = document.querySelectorAll('[data-portfolio-card]');
+        const filterEmptyState = document.querySelector('[data-portfolio-filter-empty]');
         const imageAltTemplate = @json(__(':title, image :number'));
         const imageCountTemplate = @json(__(':current of :total'));
         let images = [];
@@ -386,6 +428,27 @@
                 previewLabel.textContent = trigger.dataset.previewLabel || @json(__('View website'));
                 renderImage();
                 modal.show();
+            });
+        });
+
+        filterButtons.forEach((button) => {
+            button.addEventListener('click', () => {
+                const selectedCategory = button.dataset.portfolioFilter;
+                let visibleCount = 0;
+
+                filterButtons.forEach((filterButton) => {
+                    const isSelected = filterButton === button;
+                    filterButton.classList.toggle('active', isSelected);
+                    filterButton.setAttribute('aria-pressed', String(isSelected));
+                });
+
+                portfolioCards.forEach((card) => {
+                    const isVisible = selectedCategory === 'all' || card.dataset.portfolioCategory === selectedCategory;
+                    card.hidden = !isVisible;
+                    visibleCount += Number(isVisible);
+                });
+
+                if (filterEmptyState) filterEmptyState.hidden = visibleCount > 0;
             });
         });
 

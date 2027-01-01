@@ -198,7 +198,7 @@ class BookingTest extends TestCase
         Mail::assertNothingSent();
     }
 
-    public function test_public_booking_lists_only_the_two_enabled_customer_services(): void
+    public function test_public_booking_lists_the_enabled_customer_services(): void
     {
         CompanyProfile::query()->create([
             'id' => 'primary',
@@ -208,8 +208,8 @@ class BookingTest extends TestCase
 
         $this->get(route('bookings.create'))
             ->assertOk()
-            ->assertSee('Online booking is available for computer troubleshooting and FYP consultations.')
-            ->assertSee('custom website, online shop, or other project inquiries')
+            ->assertSee('Book a computer troubleshooting visit, FYP consultation, or website design and development consultation.')
+            ->assertSee('online shops or other project inquiries')
             ->assertSee('booking-help-section', false)
             ->assertSee('Not sure what to pick?')
             ->assertSee('We’ll help you find the right service.')
@@ -222,14 +222,16 @@ class BookingTest extends TestCase
             ->assertDontSee('Ask us on WhatsApp')
             ->assertSee('Computer/PC Troubleshooting')
             ->assertSee('FYP Consultation')
+            ->assertSee('Website design')
             ->assertDontSee('Laptop cleaning')
             ->assertViewHas('services', fn ($services): bool => $services->pluck('id')->all() === [
                 'basic-troubleshooting',
                 'fyp-consultation',
+                'website-design-development',
             ]);
     }
 
-    public function test_booking_rejects_services_outside_the_two_customer_booking_options(): void
+    public function test_booking_rejects_services_outside_the_customer_booking_options(): void
     {
         $date = Carbon::now('Asia/Kuala_Lumpur')->addDays(4);
         while ($date->isSunday()) {
@@ -246,6 +248,40 @@ class BookingTest extends TestCase
             ])
             ->assertRedirect(route('bookings.create'))
             ->assertSessionHasErrors('service_id');
+    }
+
+    public function test_website_design_booking_saves_project_details_without_repair_locations(): void
+    {
+        $date = Carbon::now('Asia/Kuala_Lumpur')->addDays(4);
+        while ($date->isSunday()) {
+            $date->addDay();
+        }
+
+        $this->get(route('bookings.create'))
+            ->assertOk()
+            ->assertSee('Website design')
+            ->assertSee('Tell us about your website project');
+
+        $this->post(route('bookings.store'), [
+            'customer_name' => 'Website Customer',
+            'customer_email' => 'website@example.test',
+            'customer_phone' => '+60112223333',
+            'service_id' => 'website-design-development',
+            'request_notes' => 'I need a responsive site for my cafe.',
+            'pickup_address' => 'A stale repair address',
+            'pickup_latitude' => '999',
+            'pickup_longitude' => '999',
+            'booking_date' => $date->toDateString(),
+            'start_time' => '11:00',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $booking = Booking::query()->firstOrFail();
+        $this->assertSame('Website design & development', $booking->service_name);
+        $this->assertSame('I need a responsive site for my cafe.', $booking->request_notes);
+        $this->assertNull($booking->device_model);
+        $this->assertNull($booking->pickup_address);
+        $this->assertNull($booking->pickup_latitude);
+        $this->assertNull($booking->pickup_longitude);
     }
 
     public function test_booking_pin_address_lookup_only_runs_when_requested(): void

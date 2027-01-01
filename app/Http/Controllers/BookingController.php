@@ -40,7 +40,7 @@ class BookingController extends Controller
 {
     private const TIMEZONE = 'Asia/Kuala_Lumpur';
 
-    private const BOOKABLE_SERVICES = ['basic-troubleshooting', 'fyp-consultation'];
+    private const BOOKABLE_SERVICES = ['basic-troubleshooting', 'fyp-consultation', 'website-design-development'];
 
     private const KAMPAR_CENTER = [4.326, 101.15];
 
@@ -69,6 +69,7 @@ class BookingController extends Controller
             'authenticatedBooking' => $authenticatedBooking,
             'contactPhone' => CompanyProfile::current()->phone,
             'deviceDetailsServiceId' => 'basic-troubleshooting',
+            'websiteDesignServiceId' => 'website-design-development',
             'serviceAreaCenter' => self::KAMPAR_CENTER,
             'serviceAreaRadiusKm' => self::KAMPAR_SERVICE_RADIUS_KM,
             // FullCalendar runs in UTC mode so these wall-clock values stay in MYT without a timezone plugin.
@@ -206,7 +207,7 @@ class BookingController extends Controller
                     ->whereIn('id', self::BOOKABLE_SERVICES)),
             ],
             'device_model' => ['exclude_unless:service_id,basic-troubleshooting', 'nullable', 'string', 'max:255'],
-            'request_notes' => ['exclude_unless:service_id,basic-troubleshooting', 'nullable', 'string', 'max:3000'],
+            'request_notes' => ['exclude_unless:service_id,basic-troubleshooting,website-design-development', 'nullable', 'string', 'max:3000'],
             'customer_dropoff_at_shop' => ['prohibited'],
             'pickup_address' => ['exclude_unless:service_id,basic-troubleshooting', 'exclude_if:customer_dropoff_at_shop,1', 'nullable', 'string', 'max:1000'],
             'dropoff_address' => ['exclude_unless:service_id,basic-troubleshooting', 'exclude_if:customer_dropoff_at_shop,1', 'nullable', 'string', 'max:1000'],

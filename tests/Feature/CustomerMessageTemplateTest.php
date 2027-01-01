@@ -62,7 +62,8 @@ class CustomerMessageTemplateTest extends TestCase
         $this->get(route('customer-messages.index'))
             ->assertOk()
             ->assertSee('data-datatable', false)
-            ->assertSee('Filter by language')
+            ->assertSee('Filter copywriting templates')
+            ->assertSee('copywriting-filters-modal', false)
             ->assertSee('Language');
         $this->getJson(route('customer-messages.datatable', [
             'draw' => 1,

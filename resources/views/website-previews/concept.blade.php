@@ -31,6 +31,7 @@
     }
     .concept-site .concept-nav,
     .concept-site .concept-surface { background: var(--concept-paper); }
+    .concept-demo-toolbar { z-index: 1020; background: var(--concept-paper); }
     .concept-site .text-body-secondary { color: var(--concept-muted) !important; }
     .concept-site .btn-concept {
         color: #fff;
@@ -84,6 +85,13 @@
         </div>
     </nav>
 
+    <div class="concept-demo-toolbar sticky-top border-bottom">
+        <div class="container d-flex flex-wrap justify-content-between align-items-center gap-2 py-2">
+            <a class="small fw-semibold text-reset text-decoration-none" href="{{ route('website-previews.index') }}"><span class="bi bi-arrow-left me-1" aria-hidden="true"></span>{{ __('Back to demos') }}</a>
+            <span class="small text-body-secondary">{{ __('This is an illustrative design concept, not a real business website.') }}</span>
+        </div>
+    </div>
+
     <div id="concept-top">
         @if ($concept['theme'] === 'dashboard')
             <section class="py-4 py-lg-5">
@@ -94,7 +102,7 @@
                             <h1 class="h2 fw-bold mb-1">{{ __($concept['headline']) }}</h1>
                             <p class="text-body-secondary mb-0">{{ __($concept['intro']) }}</p>
                         </div>
-                        <button class="btn btn-light border rounded-3" type="button" disabled><span class="bi bi-calendar3 me-2" aria-hidden="true"></span>{{ __('Last 30 days') }}</button>
+                        <span class="badge rounded-pill text-bg-light border px-3 py-2"><span class="bi bi-calendar3 me-2" aria-hidden="true"></span>{{ __('Last 30 days') }}</span>
                     </div>
                     <div class="row g-3 mb-4">
                         @foreach ([[__('Revenue'), '$24,680', '+12.8%', 'bi-currency-dollar'], [__('Orders'), '1,284', '+8.2%', 'bi-bag'], [__('Customers'), '936', '+5.4%', 'bi-people'], [__('Conversion'), '4.82%', '+1.6%', 'bi-graph-up-arrow']] as $metric)
@@ -166,10 +174,10 @@
                     <div class="row g-4">
                         <div class="col-lg-8">
                             <div class="d-flex flex-wrap gap-2 mb-3" aria-label="{{ __('Product categories') }}">
-                                <button class="btn btn-dark btn-sm rounded-pill px-3" type="button" disabled>{{ __('All products') }}</button>
-                                <button class="btn btn-light border btn-sm rounded-pill px-3" type="button" disabled>{{ __('Accessories') }}</button>
-                                <button class="btn btn-light border btn-sm rounded-pill px-3" type="button" disabled>{{ __('Home') }}</button>
-                                <button class="btn btn-light border btn-sm rounded-pill px-3" type="button" disabled>{{ __('Gifts') }}</button>
+                                <span class="badge text-bg-dark rounded-pill px-3 py-2">{{ __('All products') }}</span>
+                                <span class="badge bg-white text-body-secondary border rounded-pill px-3 py-2">{{ __('Accessories') }}</span>
+                                <span class="badge bg-white text-body-secondary border rounded-pill px-3 py-2">{{ __('Home') }}</span>
+                                <span class="badge bg-white text-body-secondary border rounded-pill px-3 py-2">{{ __('Gifts') }}</span>
                             </div>
                             <div class="row row-cols-2 row-cols-md-3 g-3">
                                 @foreach ([['Canvas Tote', '$18.00', 'bi-handbag', 'e9d8c6'], ['Desk Bottle', '$24.00', 'bi-cup-straw', 'd4e4dd'], ['Everyday Mug', '$16.00', 'bi-cup-hot', 'ead9d5'], ['Travel Pouch', '$22.00', 'bi-bag', 'e4e6f2'], ['Soft Notebook', '$12.00', 'bi-journal', 'f0e2c8'], ['Mini Planter', '$19.00', 'bi-flower1', 'd9e8dc']] as $product)
@@ -180,10 +188,7 @@
                                             </div>
                                             <div class="card-body p-3">
                                                 <h2 class="h6 fw-bold mb-1">{{ __($product[0]) }}</h2>
-                                                <div class="d-flex justify-content-between align-items-center">
-                                                    <span class="small text-body-secondary">{{ $product[1] }}</span>
-                                                    <button class="btn btn-sm btn-outline-secondary rounded-circle" type="button" aria-label="{{ __('Add :product', ['product' => $product[0]]) }}" disabled><span class="bi bi-plus" aria-hidden="true"></span></button>
-                                                </div>
+                                                <span class="small text-body-secondary">{{ $product[1] }}</span>
                                             </div>
                                         </article>
                                     </div>
@@ -200,9 +205,8 @@
                                     <div class="d-flex justify-content-between border-bottom py-3"><span>{{ __('Canvas Tote') }} <span class="small text-body-secondary">× 1</span></span><strong>$18.00</strong></div>
                                     <div class="d-flex justify-content-between border-bottom py-3"><span>{{ __('Everyday Mug') }} <span class="small text-body-secondary">× 1</span></span><strong>$16.00</strong></div>
                                     <div class="d-flex justify-content-between py-3"><span>{{ __('Subtotal') }}</span><span>$34.00</span></div>
-                                    <div class="d-flex justify-content-between fw-bold fs-5 mb-3"><span>{{ __('Total') }}</span><span>$34.00</span></div>
-                                    <button class="btn btn-concept w-100 rounded-pill" type="button" disabled>{{ __($concept['primary_action']) }}</button>
-                                    <p class="small text-center text-body-secondary mt-3 mb-0">{{ __('Sample checkout · No payment is processed') }}</p>
+                                    <div class="d-flex justify-content-between fw-bold fs-5 mb-2"><span>{{ __('Total') }}</span><span>$34.00</span></div>
+                                    <p class="small text-center text-body-secondary mb-0">{{ __('Sample checkout · No payment is processed') }}</p>
                                 </div>
                             </div>
                         </aside>

@@ -9,9 +9,11 @@ class MetaContentPost extends Model
 {
     protected $fillable = [
         'created_by',
+        'content_group_id',
         'platform',
         'media_type',
         'caption',
+        'caption_html',
         'scene_plan',
         'media_path',
         'media_duration_seconds',

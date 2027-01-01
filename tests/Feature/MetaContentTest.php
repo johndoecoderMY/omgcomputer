@@ -12,6 +12,7 @@ use Illuminate\Http\Client\Request as ClientRequest;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
@@ -51,17 +52,39 @@ class MetaContentTest extends TestCase
             ->assertSee('Instagram')
             ->assertSee('TikTok')
             ->assertSee('name="platforms[]" multiple', false)
+            ->assertSee('name="caption_html"', false)
+            ->assertSee('contenteditable="true"', false)
             ->assertSee('<div class="col-12 d-none" id="meta-scene-plan-field">', false)
             ->assertSee('name="scene_plan"', false)
             ->assertSee('1080 × 1350 px')
             ->assertSee('1080 × 1920 px')
             ->assertSee('tiktok-planning-notice', false)
             ->assertSee('meta-publish-now', false)
-            ->assertSee('Platform limits are characters, not words: Facebook 63,206; Instagram 2,200; TikTok 2,200 UTF-16 characters.')
+            ->assertSee('Platform limits: Facebook 63,206; Instagram 2,200; TikTok 2,200 UTF-16 characters.')
+            ->assertSee('id="meta-caption-progress"', false)
             ->assertSee('id="meta-video-duration-guidance"', false)
             ->assertSee('Take photo for image posts')
             ->assertSee('You can save or schedule a Reel plan without a video')
             ->assertSee('capture', false);
+    }
+
+    public function test_rich_caption_and_scene_plan_are_sanitized_and_caption_is_saved_as_plain_text(): void
+    {
+        $this->actingAs($this->staffUser());
+
+        $this->post(route('meta-content.store'), [
+            'platform' => 'facebook',
+            'media_type' => 'reel',
+            'caption_html' => '<p>Meet <strong>our team</strong>.</p><script>alert("bad")</script>',
+            'scene_plan' => '<ol><li>Show the product.</li><li><em>Reveal</em> the result.</li></ol><script>bad()</script>',
+        ])->assertRedirect(route('meta-content.index'));
+
+        $post = MetaContentPost::query()->firstOrFail();
+        $this->assertSame('Meet our team.', $post->caption);
+        $this->assertSame('<p>Meet <strong>our team</strong>.</p>', $post->caption_html);
+        $this->assertSame('<ol><li>Show the product.</li><li><em>Reveal</em> the result.</li></ol>', $post->scene_plan);
+        $this->assertStringNotContainsString('script', $post->caption_html);
+        $this->assertStringNotContainsString('script', $post->scene_plan);
     }
 
     public function test_content_draft_seeder_is_repeatable_and_adds_editable_planner_posts(): void
@@ -136,17 +159,68 @@ class MetaContentTest extends TestCase
             ->assertSessionHas('success', 'Content scheduled for the selected platforms. TikTok content will not auto-publish until TikTok publishing is connected.');
 
         $posts = MetaContentPost::query()->orderBy('platform')->get();
-        $this->get(route('meta-content.index'))
+        $listResponse = $this->get(route('meta-content.index'));
+        $listResponse
             ->assertOk()
+            ->assertSee('rowspan="3"', false)
+            ->assertSee('Shared across 3 platforms')
             ->assertSee('Scene plan: Open with a close-up, then show the finished build.');
+        $this->assertSame(1, substr_count($listResponse->getContent(), 'Shared cross-platform video'));
         $this->assertSame(['facebook', 'instagram', 'tiktok'], $posts->pluck('platform')->all());
         $this->assertSame(['scheduled'], $posts->pluck('status')->unique()->all());
+        $this->assertCount(1, $posts->pluck('content_group_id')->unique());
+        $this->assertNotNull($posts->first()->content_group_id);
         $this->assertCount(3, $posts->pluck('media_path')->unique());
         foreach ($posts as $post) {
             $this->assertSame('Shared cross-platform video', $post->caption);
             $this->assertSame('Open with a close-up, then show the finished build.', $post->scene_plan);
             $this->assertTrue(Storage::disk('public')->exists($post->media_path));
         }
+    }
+
+    public function test_shared_platform_group_stays_together_at_a_pagination_boundary(): void
+    {
+        $this->actingAs($this->staffUser());
+        $groupId = (string) Str::uuid();
+
+        foreach (['facebook', 'instagram', 'tiktok'] as $platform) {
+            MetaContentPost::query()->create([
+                'content_group_id' => $groupId,
+                'platform' => $platform,
+                'media_type' => 'reel',
+                'caption' => 'Boundary shared post',
+                'status' => 'draft',
+            ]);
+        }
+
+        for ($index = 1; $index <= 19; $index++) {
+            MetaContentPost::query()->create([
+                'platform' => 'facebook',
+                'media_type' => 'text',
+                'caption' => "Newer standalone post {$index}",
+                'status' => 'draft',
+            ]);
+        }
+
+        $response = $this->get(route('meta-content.index', ['page' => 1]))
+            ->assertOk()
+            ->assertSee('rowspan="3"', false)
+            ->assertSee('Shared across 3 platforms');
+
+        $this->assertSame(1, substr_count($response->getContent(), 'Boundary shared post'));
+
+        $facebookPost = MetaContentPost::query()->where('content_group_id', $groupId)->where('platform', 'facebook')->firstOrFail();
+        $this->get(route('meta-content.edit', $facebookPost))
+            ->assertOk()
+            ->assertSee('Changes here apply to Facebook only and separate it from the group.');
+        $this->put(route('meta-content.update', $facebookPost), [
+            'platform' => 'facebook',
+            'media_type' => 'reel',
+            'caption' => 'Edited for Facebook only',
+        ])->assertRedirect(route('meta-content.index'));
+
+        $this->assertNull($facebookPost->fresh()->content_group_id);
+        $this->assertSame(2, MetaContentPost::query()->where('content_group_id', $groupId)->count());
     }
 
     public function test_content_can_publish_now_to_multiple_meta_platforms(): void

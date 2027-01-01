@@ -52,6 +52,27 @@ class PublicContactTest extends TestCase
             ->assertSee('<meta name="robots" content="noindex,follow">', false);
     }
 
+    public function test_homepage_hero_prioritizes_booking_and_whatsapp(): void
+    {
+        $content = $this->get('/')
+            ->assertOk()
+            ->getContent();
+
+        preg_match('/<section class="landing-hero\b.*?<\/section>/s', $content, $matches);
+
+        $this->assertNotEmpty($matches);
+        $hero = $matches[0];
+        $this->assertStringContainsString('hero-primary-button btn', $hero);
+        $this->assertStringContainsString('WhatsApp us', $hero);
+        $this->assertStringContainsString('hero-secondary-links', $hero);
+        $this->assertStringContainsString('href="'.route('shop.public').'"', $hero);
+        $this->assertStringContainsString('href="'.route('repairs.track.form').'"', $hero);
+        $this->assertStringNotContainsString('hero-shop-button', $hero);
+        $this->assertStringNotContainsString('track-repair-button', $hero);
+        $this->assertStringContainsString('hero-trust-indicators d-none d-sm-flex', $hero);
+        $this->assertStringContainsString('Repairs, upgrades and custom websites with friendly local support.', $hero);
+    }
+
     public function test_public_contact_section_shows_configured_email_as_a_mailto_link(): void
     {
         config(['mail.from.address' => 'support@omgcomputer.my']);

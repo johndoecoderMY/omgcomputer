@@ -5,9 +5,14 @@ namespace App\Http\Controllers;
 use App\Models\MetaContentPost;
 use App\Services\MetaContentPublisher;
 use App\Services\MetaVideoInspector;
+use App\Support\RepairTicketIssueSanitizer;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -35,6 +40,49 @@ class MetaContentController extends Controller
 
     public function index(): View
     {
+        $sharedGroups = DB::table('meta_content_posts')
+            ->whereNotNull('content_group_id')
+            ->selectRaw("'shared' as group_kind, content_group_id as group_key, MAX(created_at) as latest_created_at, MAX(id) as latest_id")
+            ->groupBy('content_group_id');
+        $singlePosts = DB::table('meta_content_posts')
+            ->whereNull('content_group_id')
+            ->selectRaw("'single' as group_kind, CAST(id AS CHAR) as group_key, created_at as latest_created_at, id as latest_id");
+        $groupPage = $sharedGroups
+            ->unionAll($singlePosts)
+            ->orderByDesc('latest_created_at')
+            ->orderByDesc('latest_id')
+            ->paginate(20)
+            ->withQueryString();
+
+        $groupPageItems = collect($groupPage->items());
+        $sharedGroupIds = $groupPageItems->where('group_kind', 'shared')->pluck('group_key')->all();
+        $singlePostIds = $groupPageItems->where('group_kind', 'single')->pluck('group_key')->all();
+        $pagePosts = collect();
+        if ($sharedGroupIds !== [] || $singlePostIds !== []) {
+            $pagePosts = MetaContentPost::query()
+                ->with('creator')
+                ->where(function (Builder $query) use ($sharedGroupIds, $singlePostIds): void {
+                    if ($sharedGroupIds !== []) {
+                        $query->whereIn('content_group_id', $sharedGroupIds);
+                    }
+                    if ($singlePostIds !== []) {
+                        $method = $sharedGroupIds === [] ? 'whereIn' : 'orWhereIn';
+                        $query->{$method}('id', $singlePostIds);
+                    }
+                })
+                ->get()
+                ->groupBy(fn (MetaContentPost $post): string => $post->content_group_id
+                    ? 'shared:'.$post->content_group_id
+                    : 'single:'.$post->id);
+        }
+        $postGroups = $groupPageItems
+            ->map(fn (object $group): Collection => $pagePosts
+                ->get($group->group_kind.':'.$group->group_key, collect())
+                ->sortBy('platform')
+                ->values())
+            ->filter(fn (Collection $posts): bool => $posts->isNotEmpty())
+            ->values();
+
         $mediaBaseUrl = config('services.meta.public_media_base_url') ?: config('app.url');
         $mediaScheme = is_string($mediaBaseUrl) ? parse_url($mediaBaseUrl, PHP_URL_SCHEME) : null;
         $mediaHost = is_string($mediaBaseUrl) ? parse_url($mediaBaseUrl, PHP_URL_HOST) : null;
@@ -43,7 +91,8 @@ class MetaContentController extends Controller
             && (app()->environment(['local', 'testing']) || ($mediaScheme === 'https' && ! $localMediaHost));
 
         return view('meta-content.index', [
-            'posts' => MetaContentPost::query()->with('creator')->latest()->paginate(20),
+            'postGroups' => $postGroups,
+            'posts' => $groupPage,
             'configured' => [
                 'page_access_token' => filled(config('services.meta.page_access_token'))
                     || filled(config('services.meta.access_token')),
@@ -65,18 +114,22 @@ class MetaContentController extends Controller
         Request $request,
         MetaContentPublisher $publisher,
         MetaVideoInspector $videoInspector,
+        RepairTicketIssueSanitizer $richTextSanitizer,
     ): RedirectResponse {
-        $data = $this->validatedData($request, $videoInspector);
+        $data = $this->validatedData($request, $videoInspector, $richTextSanitizer);
         $platforms = $data['platforms'];
+        $contentGroupId = count($platforms) > 1 ? (string) Str::uuid() : null;
         $posts = [];
 
         foreach ($platforms as $platform) {
             $mediaPath = ($data['media'] ?? null)?->store('meta-content/'.$platform, 'public');
             $posts[] = MetaContentPost::query()->create([
                 'created_by' => $request->user()->id,
+                'content_group_id' => $contentGroupId,
                 'platform' => $platform,
                 'media_type' => $data['media_type'],
                 'caption' => $data['caption'] ?? null,
+                'caption_html' => $data['caption_html'] ?? null,
                 'scene_plan' => $data['scene_plan'] ?? null,
                 'media_path' => $mediaPath,
                 'media_duration_seconds' => $data['media_duration_seconds'],
@@ -122,9 +175,10 @@ class MetaContentController extends Controller
         Request $request,
         MetaContentPost $metaContentPost,
         MetaVideoInspector $videoInspector,
+        RepairTicketIssueSanitizer $richTextSanitizer,
     ): RedirectResponse {
         abort_if(! in_array($metaContentPost->status, ['draft', 'scheduled', 'failed'], true), 404);
-        $data = $this->validatedData($request, $videoInspector, $metaContentPost);
+        $data = $this->validatedData($request, $videoInspector, $richTextSanitizer, $metaContentPost);
         $mediaPath = $metaContentPost->media_path;
         if (isset($data['media'])) {
             $mediaPath = $data['media']->store('meta-content', 'public');
@@ -133,9 +187,11 @@ class MetaContentController extends Controller
             }
         }
         $metaContentPost->update([
+            'content_group_id' => null,
             'platform' => $data['platform'],
             'media_type' => $data['media_type'],
             'caption' => $data['caption'] ?? null,
+            'caption_html' => $data['caption_html'] ?? null,
             'scene_plan' => $data['scene_plan'] ?? null,
             'media_path' => $mediaPath,
             'media_duration_seconds' => $data['media_duration_seconds'],
@@ -250,6 +306,7 @@ class MetaContentController extends Controller
     private function validatedData(
         Request $request,
         MetaVideoInspector $videoInspector,
+        RepairTicketIssueSanitizer $richTextSanitizer,
         ?MetaContentPost $post = null,
     ): array {
         $data = $request->validate([
@@ -262,11 +319,18 @@ class MetaContentController extends Controller
                 ]),
             'media_type' => ['required', Rule::in(['text', 'image', 'reel'])],
             'caption' => ['nullable', 'string', 'max:63206'],
-            'scene_plan' => ['nullable', 'string', 'max:10000'],
+            'caption_html' => ['nullable', 'string', 'max:500000'],
+            'scene_plan' => ['nullable', 'string', 'max:100000'],
             'media' => ['nullable', 'file', 'mimetypes:image/jpeg,image/png,image/webp,video/mp4', 'max:102400'],
             'scheduled_at' => ['nullable', 'date', 'after:now'],
             'publish_now' => ['sometimes', 'accepted'],
         ]);
+        $captionHtml = $richTextSanitizer->sanitize($data['caption_html'] ?? $data['caption'] ?? '');
+        $data['caption_html'] = $captionHtml === '' ? null : $captionHtml;
+        $data['caption'] = $richTextSanitizer->plainText($captionHtml);
+        $data['caption'] = $data['caption'] === '' ? null : $data['caption'];
+        $data['scene_plan'] = $richTextSanitizer->sanitize($data['scene_plan'] ?? '');
+        $data['scene_plan'] = $data['scene_plan'] === '' ? null : $data['scene_plan'];
         $platforms = $post ? [$data['platform']] : ($data['platforms'] ?? [$data['platform']]);
         $existingMediaExists = filled($post?->media_path)
             && Storage::disk('public')->exists($post->media_path);

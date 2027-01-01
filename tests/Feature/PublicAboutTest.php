@@ -40,6 +40,7 @@ class PublicAboutTest extends TestCase
             ->assertSee(asset('assets/img/omg/hero-technician-768.webp'), false)
             ->assertSee(route('bookings.create'), false)
             ->assertSee(route('shop.public'), false)
+            ->assertDontSee('<li class="nav-item"><a class="nav-link px-lg-2 text-center text-lg-start" href="'.route('about').'">About us</a></li>', false)
             ->assertSee('href="'.route('about').'"', false);
     }
 }

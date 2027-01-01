@@ -1,7 +1,7 @@
 @extends($authenticatedBooking ? 'layouts.app' : 'layouts.guest')
 
 @section('title', __('Book an appointment'))
-@section('meta_description', __('Book a computer repair service or FYP consultation with OMG Computer in Kampar, Perak.'))
+@section('meta_description', __('Book computer troubleshooting, FYP consultation, or a website design and development consultation with OMG Computer.'))
 @section('meta_robots', 'index,follow')
 
 @push('styles')
@@ -131,7 +131,7 @@
     @if ($authenticatedBooking)
         <div class="container-fluid py-3">
             <x-page-header eyebrow="Bookings" title="Book a service"
-                description="Choose a date, select an available time, and tell us about your device."
+                description="Choose a date, select an available time, and tell us what you need."
                 :back-url="route('bookings.index')" back-label="My bookings" />
             <div class="row justify-content-center">
                 <div class="col-12">
@@ -141,8 +141,8 @@
                             <div class="row justify-content-center">
                                 <div class="col-lg-10">
                                     <h1 class="mb-2">{{ __('Book an appointment') }}</h1>
-                                    <p class="mb-4">{{ __('Choose a date, select an available time, and tell us about your device.') }}</p>
-                                    <p class="text-body-secondary mb-4">{{ __('Online booking is available for computer troubleshooting and FYP consultations. For custom website, online shop, or other project inquiries, contact us to discuss your requirements.') }}</p>
+                                    <p class="mb-4">{{ __('Choose a date, select an available time, and tell us what you need.') }}</p>
+                                    <p class="text-body-secondary mb-4">{{ __('Book a computer troubleshooting visit, FYP consultation, or website design and development consultation. For online shops or other project inquiries, contact us to discuss your requirements.') }}</p>
                 @endif
 
                                 @if ($errors->any())
@@ -309,12 +309,13 @@
                                                         <p class="form-text">{{ __('Pickup and drop-off are available within :radius km of Kampar.', ['radius' => $serviceAreaRadiusKm]) }}</p>
                                                         <p class="form-text">{{ __('Choose a pin button to open the map and set that location.') }}</p>
                                                         </div>
-                                                        <div class="mb-3">
-                                                            <label class="form-label" for="request-notes">{{ __('What do you need help with?') }}</label>
-                                                            <textarea class="form-control" id="request-notes"
-                                                                name="request_notes"
-                                                                rows="4">{{ old('request_notes') }}</textarea>
-                                                        </div>
+                                                    </div>
+                                                    <div class="mb-3" id="request-notes-group"
+                                                        @if (! in_array(old('service_id'), [$deviceDetailsServiceId, $websiteDesignServiceId], true)) hidden @endif>
+                                                        <label class="form-label" id="request-notes-label" for="request-notes">{{ __('What do you need help with?') }}</label>
+                                                        <textarea class="form-control" id="request-notes"
+                                                            name="request_notes"
+                                                            rows="4">{{ old('request_notes') }}</textarea>
                                                     </div>
                                                     <div class="d-flex justify-content-end">
                                                         <button class="btn btn-primary" type="submit">
@@ -622,6 +623,8 @@
                     const serviceSelect = document.getElementById("service-id");
                     const deviceDetails = document.getElementById("device-details");
                     const deviceModel = document.getElementById("device-model");
+                    const requestNotesGroup = document.getElementById("request-notes-group");
+                    const requestNotesLabel = document.getElementById("request-notes-label");
                     const customerDropoffAtShop = document.getElementById("customer-dropoff-at-shop");
                     const bookingLocationFields = document.getElementById("booking-location-fields");
                     const pickupAddress = document.getElementById("pickup-address");
@@ -740,6 +743,7 @@
                     let confirmationMapLocations = { pickup: null, dropoff: null };
                     let locationMode = "pickup";
                     let deviceDetailsEnabled = false;
+                    const websiteDesignServiceId = @json($websiteDesignServiceId);
                     const defaultMapCenter = @json($serviceAreaCenter);
                     const serviceAreaRadiusKm = @json($serviceAreaRadiusKm);
                     const locationPinIcon = window.L?.divIcon({
@@ -1086,9 +1090,14 @@
 
                     function updateDeviceDetails() {
                         const showDeviceDetails = serviceSelect.value === deviceDetailsServiceId;
+                        const showWebsiteDetails = serviceSelect.value === websiteDesignServiceId;
                         const shopDropoffSelected = showDeviceDetails && customerDropoffAtShop.checked;
                         deviceDetailsEnabled = showDeviceDetails;
                         deviceDetails.hidden = !showDeviceDetails;
+                        requestNotesGroup.hidden = !showDeviceDetails && !showWebsiteDetails;
+                        requestNotesLabel.textContent = showWebsiteDetails
+                            ? @json(__('Tell us about your website project'))
+                            : @json(__('What do you need help with?'));
                         deviceModel.disabled = !showDeviceDetails;
                         customerDropoffAtShop.disabled = true;
                         bookingLocationFields.hidden = shopDropoffSelected;
@@ -1105,7 +1114,7 @@
                                 button.disabled = !showDeviceDetails || shopDropoffSelected;
                             }
                         });
-                        requestNotes.disabled = !showDeviceDetails;
+                        requestNotes.disabled = !showDeviceDetails && !showWebsiteDetails;
                         updateLocationSummaries();
                     }
 

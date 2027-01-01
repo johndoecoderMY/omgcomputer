@@ -134,8 +134,14 @@
                         <span class="hero-kicker-copy">{{ __('Computer repair, website design & technology support') }}</span>
                     </span>
                     <h1 class="hero-title fw-bold mb-4">{{ __('Computer trouble?') }}<br><span>{{ __('We’ll fix it.') }}</span></h1>
-                    <p class="hero-copy lead text-700 mb-4">{{ __('Reliable repairs, upgrades and custom websites — delivered with clear advice and friendly local support.') }}</p>
-                    <p class="small text-700 mb-4">{{ __('Online bookings are for computer troubleshooting and FYP consultations. Contact us about website, online shop, and other custom projects.') }}</p>
+                    <p class="hero-copy lead text-700 mb-4">
+                        <span class="d-none d-sm-inline">{{ __('Reliable repairs, upgrades and custom websites — delivered with clear advice and friendly local support.') }}</span>
+                        <span class="d-sm-none">{{ __('Repairs, upgrades and custom websites with friendly local support.') }}</span>
+                    </p>
+                    <p class="small text-700 mb-4">
+                        <span class="d-none d-sm-inline">{{ __('Online bookings are for computer troubleshooting and FYP consultations. Contact us about website, online shop, and other custom projects.') }}</span>
+                        <span class="d-sm-none">{{ __('Book troubleshooting or FYP consultations. Contact us about other projects.') }}</span>
+                    </p>
                     <div class="hero-actions row g-3">
                         <div class="col-12 col-md-6">
                             <a class="hero-primary-button btn btn-lg rounded-pill px-3 w-100" href="{{ route('bookings.create') }}">
@@ -147,18 +153,16 @@
                                 <span class="bi bi-whatsapp me-2" aria-hidden="true"></span>{{ __('WhatsApp us') }}
                             </a>
                         </div>
-                        <div class="col-12 col-md-6">
-                            <a class="hero-shop-button btn btn-dark btn-lg rounded-pill px-3 w-100" href="{{ route('shop.public') }}">
-                                <span class="bi bi-bag me-2" aria-hidden="true"></span>Shop
-                            </a>
-                        </div>
-                        <div class="col-12 col-md-6">
-                            <a class="track-repair-button btn btn-lg rounded-pill px-3 w-100" href="{{ route('repairs.track.form') }}">
-                                <span class="bi bi-search me-2" aria-hidden="true"></span>{{ __('Track your repair') }}
-                            </a>
-                        </div>
                     </div>
-                    <div class="d-flex flex-wrap gap-4 mt-5 text-700 small">
+                    <div class="hero-secondary-links d-flex flex-wrap gap-3 mt-3 small">
+                        <a class="text-700 text-decoration-none" href="{{ route('shop.public') }}">
+                            <span class="bi bi-bag me-1" aria-hidden="true"></span>Shop
+                        </a>
+                        <a class="text-700 text-decoration-none" href="{{ route('repairs.track.form') }}">
+                            <span class="bi bi-search me-1" aria-hidden="true"></span>{{ __('Track your repair') }}
+                        </a>
+                    </div>
+                    <div class="hero-trust-indicators d-none d-sm-flex flex-wrap gap-4 mt-5 text-700 small">
                         <span><span class="bi bi-check-circle-fill text-success me-2"></span>{{ __('Clear diagnosis') }}</span>
                         <span><span class="bi bi-check-circle-fill text-success me-2"></span>{{ __('Practical solutions') }}</span>
                         <span><span class="bi bi-check-circle-fill text-success me-2"></span>{{ __('Friendly support') }}</span>

@@ -61,7 +61,17 @@ class WebsitePreviewTest extends TestCase
             ->assertSee(config('website-preview-concepts.dashboard.title'))
             ->assertSee(str_replace('&', '&amp;', config('website-preview-concepts.pos-catalogue.title')), false)
             ->assertSee('See what your website could')
+            ->assertSee('class="portfolio-breadcrumb"', false)
+            ->assertSee('Back to OMG Computer')
             ->assertSee('portfolio-mosaic')
+            ->assertSee('data-portfolio-filter="all"', false)
+            ->assertSee('data-portfolio-filter="landing-pages"', false)
+            ->assertSee('data-portfolio-filter="dashboard"', false)
+            ->assertSee('data-portfolio-filter="pos"', false)
+            ->assertSee('data-portfolio-category="landing-pages"', false)
+            ->assertSee('data-portfolio-category="dashboard"', false)
+            ->assertSee('data-portfolio-category="pos"', false)
+            ->assertSee('No previews in this category yet.')
             ->assertSee('#0b1727', false)
             ->assertSee('#ff7849', false)
             ->assertSee('Explore website previews')
@@ -111,6 +121,30 @@ class WebsitePreviewTest extends TestCase
         $this->assertStringNotContainsString('Book a service', $matches[0]);
     }
 
+    public function test_preview_filters_categorize_dashboard_and_pos_previews(): void
+    {
+        Storage::fake('public');
+        foreach ([
+            ['title' => 'Office workspace', 'category' => 'Business tools', 'description' => 'A dashboard for team operations.', 'filter' => 'dashboard'],
+            ['title' => 'Counter checkout', 'category' => 'Retail tools', 'description' => 'A point-of-sale checkout experience.', 'filter' => 'pos'],
+            ['title' => 'Cafe website', 'category' => 'Website demo', 'description' => 'A landing page for a local cafe.', 'filter' => 'landing-pages'],
+        ] as $index => $data) {
+            WebsitePreview::query()->create([
+                'title' => $data['title'],
+                'category' => $data['category'],
+                'description' => $data['description'],
+                'image_path' => "website-previews/filter-{$index}.jpg",
+                'is_published' => true,
+                'sort_order' => $index,
+            ]);
+        }
+
+        $response = $this->get(route('website-previews.index'))->assertOk();
+        foreach (['dashboard', 'pos', 'landing-pages'] as $filter) {
+            $response->assertSee('data-portfolio-category="'.$filter.'"', false);
+        }
+    }
+
     public function test_each_seeded_concept_renders_a_bootstrap_page_with_three_images(): void
     {
         Storage::fake('public');
@@ -122,22 +156,38 @@ class WebsitePreviewTest extends TestCase
             $response = $this->get(route('website-previews.concepts.show', $slug))
                 ->assertOk()
                 ->assertSee($concept['brand'])
+                ->assertSee('class="concept-demo-toolbar sticky-top', false)
+                ->assertSee('Back to demos')
+                ->assertSee('href="'.route('website-previews.index').'"', false)
+                ->assertSee('data-bs-target="#conceptNavigation"', false)
+                ->assertSee('href="#about"', false)
+                ->assertSee('href="#gallery"', false)
                 ->assertSee('Bootstrap-based')
                 ->assertSee('class="container', false)
                 ->assertSee('class="navbar', false)
                 ->assertSee('class="row', false)
                 ->assertSee(' card h-100', false);
+            $content = $response->getContent();
+            $disclaimerPosition = strpos($content, 'This is an illustrative design concept, not a real business website.');
+            $conceptContentPosition = strpos($content, '<div id="concept-top">');
+            $this->assertNotFalse($disclaimerPosition);
+            $this->assertNotFalse($conceptContentPosition);
+            $this->assertLessThan($conceptContentPosition, $disclaimerPosition);
 
             if ($slug === 'dashboard') {
                 $response->assertSee('Revenue overview')
                     ->assertSee('aria-label="Revenue trend line chart"', false)
-                    ->assertSee('Sales by channel');
+                    ->assertSee('Sales by channel')
+                    ->assertSee('Last 30 days')
+                    ->assertDontSee('class="btn btn-light border rounded-3"', false);
             } elseif ($slug === 'landing-page') {
                 $response->assertSee('<meta name="robots" content="index,follow">', false);
             } elseif ($slug === 'pos-catalogue') {
                 $response->assertSee('Current sale')
                     ->assertSee('All products')
-                    ->assertSee('No payment is processed');
+                    ->assertSee('No payment is processed')
+                    ->assertDontSee('disabled', false)
+                    ->assertDontSee('aria-label="Add ', false);
             } else {
                 $response->assertSee('Turn good ideas into great work.');
             }

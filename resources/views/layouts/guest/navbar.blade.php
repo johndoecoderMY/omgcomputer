@@ -6,6 +6,7 @@
                 <img src="{{ asset('assets/img/omg/logoex2w.png') }}" alt="OMG Computer" width="91" height="48" class="me-2">
             </picture>
         </a>
+        <a class="btn btn-primary btn-sm rounded-pill px-3 py-1 ms-auto me-2 d-lg-none" href="{{ route('bookings.create') }}">{{ __('Book a service') }}</a>
         <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#guestNavbar" aria-controls="guestNavbar" aria-expanded="false" aria-label="Toggle navigation">
             <span class="navbar-toggler-icon"></span>
         </button>
@@ -16,12 +17,11 @@
                         <span class="bi bi-shop me-1" aria-hidden="true"></span>{{ __('Shop') }}
                     </a>
                 </li>
-                <li class="nav-item"><a class="nav-link px-lg-2 text-center text-lg-start" href="{{ route('about') }}">{{ __('About us') }}</a></li>
                 <li class="nav-item"><a class="nav-link px-lg-2 text-center text-lg-start" href="{{ url('/') }}#services">{{ __('Services') }}</a></li>
                 <li class="nav-item"><a class="nav-link px-lg-2 text-center text-lg-start" href="{{ url('/') }}#website-pricing">{{ __('Website') }}</a></li>
                 <li class="nav-item"><a class="nav-link px-lg-2 text-center text-lg-start" href="{{ url('/') }}#faq">{{ __('Q&A') }}</a></li>
                 <li class="nav-item"><a class="nav-link px-lg-2 text-center text-lg-start" href="{{ url('/') }}#contact">{{ __('Contact Us') }}</a></li>
-                <li class="nav-item my-2 my-lg-0 ms-lg-4"><a class="btn btn-primary btn-sm rounded-pill px-3 py-1" href="{{ route('bookings.create') }}">{{ __('Book a service') }}</a></li>
+                <li class="nav-item my-2 my-lg-0 ms-lg-4 d-none d-lg-flex"><a class="btn btn-primary btn-sm rounded-pill px-3 py-1" href="{{ route('bookings.create') }}">{{ __('Book a service') }}</a></li>
                 <li class="nav-item my-2 my-lg-0 ms-lg-2">
                     <button class="nav-link border-0 bg-transparent" id="guest-settings-menu" type="button"
                         data-bs-toggle="modal" data-bs-target="#guestSettingsModal" aria-label="{{ __('Settings') }}">

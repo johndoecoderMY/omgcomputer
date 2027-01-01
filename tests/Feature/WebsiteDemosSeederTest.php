@@ -102,6 +102,8 @@ class WebsiteDemosSeederTest extends TestCase
         $this->assertStringContainsString('id="revenue-line"', $dashboardHtml);
         $this->assertStringContainsString('data-range="30d"', $dashboardHtml);
         $this->assertStringContainsString('Sample data only', $dashboardHtml);
+        $this->assertStringNotContainsString('<button class="button" type="button">View all</button>', $dashboardHtml);
+        $this->assertStringNotContainsString('<button class="button" type="button">All orders</button>', $dashboardHtml);
         $this->assertStringContainsString('href="analytics-dashboard.html"', file_get_contents(public_path('website-demos/index.html')));
         $this->assertNotNull($dashboardDemo);
         $this->get(route('website-previews.index'))

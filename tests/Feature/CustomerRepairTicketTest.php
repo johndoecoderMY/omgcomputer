@@ -942,7 +942,11 @@ class CustomerRepairTicketTest extends TestCase
             ->assertJsonPath('recordsFiltered', 1)
             ->assertJsonPath('data.0.customer_name', 'Avery Tan')
             ->assertJsonPath('data.0.priority_label', 'Urgent')
-            ->assertJsonPath('data.0.status_label', '<span class="badge text-bg-warning">Waiting for parts</span>');
+            ->assertJsonPath('data.0.status_label', '<span class="badge text-bg-warning">Waiting for parts</span>')
+            ->assertJsonPath('data.0.mobile_details', fn (string $details): bool =>
+                str_contains($details, '<summary>More details</summary>')
+                && str_contains($details, '<dd class="col-7">Avery Tan</dd>')
+                && str_contains($details, '<dd class="col-7">Urgent</dd>'));
 
         $this->get(route('billing.create', ['type' => 'quotation', 'repair_ticket_id' => $ticket->id]))
             ->assertOk()

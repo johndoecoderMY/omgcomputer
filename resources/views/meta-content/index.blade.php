@@ -52,56 +52,66 @@
                     <tr><th>Content</th><th>Platform</th><th>Type</th><th>Status</th><th>Schedule / published</th><th>Remote post</th><th>Actions</th></tr>
                 </thead>
                 <tbody>
-                    @forelse ($posts as $post)
-                        <tr>
-                            <td>
-                                <div class="fw-semibold">{{ \Illuminate\Support\Str::limit($post->caption ?: $post->scene_plan ?: 'Media post', 110) }}</div>
-                                @if ($post->caption && $post->scene_plan)
-                                    <div class="small text-body-secondary">{{ \Illuminate\Support\Str::limit('Scene plan: '.$post->scene_plan, 110) }}</div>
+                    @forelse ($postGroups as $postGroup)
+                        @foreach ($postGroup as $post)
+                            <tr @class(['table-light' => $postGroup->count() > 1])>
+                                @if ($loop->first)
+                                    @php($scenePlanText = app(\App\Support\RepairTicketIssueSanitizer::class)->plainText($post->scene_plan ?? ''))
+                                    <td @if ($postGroup->count() > 1) rowspan="{{ $postGroup->count() }}" class="align-middle" @endif>
+                                        <div class="fw-semibold">{{ \Illuminate\Support\Str::limit($post->caption ?: $scenePlanText ?: 'Media post', 110) }}</div>
+                                        @if ($post->caption && $scenePlanText)
+                                            <div class="small text-body-secondary">{{ \Illuminate\Support\Str::limit('Scene plan: '.$scenePlanText, 110) }}</div>
+                                        @endif
+                                        @if ($postGroup->count() > 1)
+                                            <span class="badge rounded-pill text-bg-light border mt-1">Shared across {{ $postGroup->count() }} platforms</span>
+                                        @endif
+                                    </td>
                                 @endif
-                                @if ($post->error_message)
-                                    <div class="small text-danger">{{ $post->error_message }}</div>
-                                @endif
-                            </td>
-                            <td>{{ match ($post->platform) {
-                                'facebook' => 'Facebook Page',
-                                'instagram' => 'Instagram',
-                                'tiktok' => 'TikTok',
-                                default => ucfirst($post->platform),
-                            } }}</td>
-                            <td>{{ ucfirst($post->media_type) }}</td>
-                            <td><x-status-badge :status="$post->status" /></td>
-                            <td>
-                                @if ($post->platform === 'tiktok' && $post->scheduled_at)
-                                    Planned for {{ $post->scheduled_at->format('M j, Y g:i A') }}
-                                @elseif ($post->media_type === 'reel' && ! $post->media_path && $post->scheduled_at)
-                                    Planned for {{ $post->scheduled_at->format('M j, Y g:i A') }} · video needed to publish
-                                @else
-                                    {{ $post->published_at?->format('M j, Y g:i A') ?? $post->scheduled_at?->format('M j, Y g:i A') ?? '—' }}
-                                @endif
-                            </td>
-                            <td>{{ $post->meta_post_id ?: '—' }}</td>
-                            <td class="text-nowrap">
-                                @if ($post->platform === 'tiktok' && in_array($post->status, ['draft', 'scheduled', 'failed'], true))
-                                    <span class="small text-body-secondary">TikTok publishing is not connected</span>
-                                @elseif (in_array($post->status, ['draft', 'failed'], true)
-                                    && ! ($post->media_type === 'reel' && ! $post->media_path))
-                                    <form class="d-inline" method="POST" action="{{ route('meta-content.publish', $post) }}">
-                                        @csrf
-                                        <button class="btn btn-sm btn-outline-primary" type="submit">Publish now</button>
-                                    </form>
-                                @endif
-                                @if (in_array($post->status, ['draft', 'scheduled', 'failed'], true))
-                                    <a class="btn btn-sm btn-outline-secondary" href="{{ route('meta-content.edit', $post) }}">Edit</a>
-                                    <form class="d-inline" method="POST" action="{{ route('meta-content.destroy', $post) }}"
-                                        onsubmit="return confirm('Delete this unpublished content?');">
-                                        @csrf
-                                        @method('DELETE')
-                                        <button class="btn btn-sm btn-outline-danger" type="submit">Delete</button>
-                                    </form>
-                                @endif
-                            </td>
-                        </tr>
+                                <td>
+                                    {{ match ($post->platform) {
+                                        'facebook' => 'Facebook Page',
+                                        'instagram' => 'Instagram',
+                                        'tiktok' => 'TikTok',
+                                        default => ucfirst($post->platform),
+                                    } }}
+                                    @if ($post->error_message)
+                                        <div class="small text-danger mt-1">{{ $post->error_message }}</div>
+                                    @endif
+                                </td>
+                                <td>{{ ucfirst($post->media_type) }}</td>
+                                <td><x-status-badge :status="$post->status" /></td>
+                                <td>
+                                    @if ($post->platform === 'tiktok' && $post->scheduled_at)
+                                        Planned for {{ $post->scheduled_at->format('M j, Y g:i A') }}
+                                    @elseif ($post->media_type === 'reel' && ! $post->media_path && $post->scheduled_at)
+                                        Planned for {{ $post->scheduled_at->format('M j, Y g:i A') }} · video needed to publish
+                                    @else
+                                        {{ $post->published_at?->format('M j, Y g:i A') ?? $post->scheduled_at?->format('M j, Y g:i A') ?? '—' }}
+                                    @endif
+                                </td>
+                                <td>{{ $post->meta_post_id ?: '—' }}</td>
+                                <td class="text-nowrap">
+                                    @if ($post->platform === 'tiktok' && in_array($post->status, ['draft', 'scheduled', 'failed'], true))
+                                        <span class="small text-body-secondary">TikTok publishing is not connected</span>
+                                    @elseif (in_array($post->status, ['draft', 'failed'], true)
+                                        && ! ($post->media_type === 'reel' && ! $post->media_path))
+                                        <form class="d-inline" method="POST" action="{{ route('meta-content.publish', $post) }}">
+                                            @csrf
+                                            <button class="btn btn-sm btn-outline-primary" type="submit">Publish now</button>
+                                        </form>
+                                    @endif
+                                    @if (in_array($post->status, ['draft', 'scheduled', 'failed'], true))
+                                        <a class="btn btn-sm btn-outline-secondary" href="{{ route('meta-content.edit', $post) }}">Edit</a>
+                                        <form class="d-inline" method="POST" action="{{ route('meta-content.destroy', $post) }}"
+                                            onsubmit="return confirm('Delete this unpublished content?');">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button class="btn btn-sm btn-outline-danger" type="submit">Delete</button>
+                                        </form>
+                                    @endif
+                                </td>
+                            </tr>
+                        @endforeach
                     @empty
                         <tr><td colspan="7" class="text-center text-body-secondary py-5">No planned content yet. Create a draft, schedule a post, or publish to Facebook or Instagram.</td></tr>
                     @endforelse

@@ -267,11 +267,31 @@ class RepairTicketController extends Controller
             ->addColumn('priority_label', fn (RepairTicket $ticket): string => RepairTicket::PRIORITIES[$ticket->priority] ?? $ticket->priority)
             ->addColumn('assignee_name', fn (RepairTicket $ticket): string => e($ticket->assignees->pluck('name')->join(', ') ?: 'Unassigned'))
             ->addColumn('due_date', fn (RepairTicket $ticket): string => $ticket->due_at?->format('M j, Y') ?? '—')
+            ->addColumn('mobile_details', fn (RepairTicket $ticket): string => sprintf(
+                '<details class="ticket-mobile-details"><summary>More details</summary><dl class="row g-2 mb-0 mt-2">'
+                    .'<dt class="col-5">Customer</dt><dd class="col-7">%s</dd>'
+                    .'<dt class="col-5">Device</dt><dd class="col-7">%s</dd>'
+                    .'<dt class="col-5">Project</dt><dd class="col-7">%s</dd>'
+                    .'<dt class="col-5">Priority</dt><dd class="col-7">%s</dd>'
+                    .'<dt class="col-5">Assigned to</dt><dd class="col-7">%s</dd>'
+                    .'<dt class="col-5">Due</dt><dd class="col-7">%s</dd>'
+                    .'</dl></details>',
+                e($ticket->customer
+                    ? $ticket->customer->name.($ticket->customer->nickname ? ' ('.$ticket->customer->nickname.')' : '')
+                    : ($ticket->face_to_face_name
+                        ? $ticket->face_to_face_name.($ticket->face_to_face_nickname ? ' ('.$ticket->face_to_face_nickname.')' : '')
+                        : 'Face-to-face customer')),
+                e($ticket->device_model ?: $ticket->device_type ?: '—'),
+                e($ticket->project?->name ?: '—'),
+                e(RepairTicket::PRIORITIES[$ticket->priority] ?? $ticket->priority),
+                e($ticket->assignees->pluck('name')->join(', ') ?: 'Unassigned'),
+                e($ticket->due_at?->format('M j, Y') ?? '—'),
+            ))
             ->addColumn('actions', fn (RepairTicket $ticket): string => sprintf(
                 '<a class="btn btn-sm btn-outline-primary" href="%s">Open</a>',
                 e(route('tickets.show', $ticket)),
             ))
-            ->rawColumns(['ticket', 'status_label', 'actions'])
+            ->rawColumns(['ticket', 'status_label', 'mobile_details', 'actions'])
             ->toJson();
     }
 
